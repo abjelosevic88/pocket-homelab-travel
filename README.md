@@ -76,6 +76,8 @@ With an OpenAI key (or any compatible endpoint) five more buttons appear: **sugg
 
 There is no quick capture: a trip needs dates and a place, which one line cannot give. Other apps keep reading trips with `trips:read` exactly as before.
 
+**Pocket Insights** (v0.16.0): with the `pocket:records` link, Insights reads your trips, places, stays, legs and costs (names, destinations, dates, coordinates and amounts; never notes, the journal, documents, photos, addresses, phone numbers or booking numbers) through `GET /api/v1/pocket/records`, which sends only those fields.
+
 **Uses app links** (v0.6.0): trip costs come from Pocket Money with `transactions:read` ("Trip costs from the transactions tagged with the trip"). Settings → Integrations → Pocket Money has three modes per person:
 
 - **Pocket Core** (default when Travel is registered with Core and you saved no token): at every sync Travel asks Core for a five-minute `pcx_` token for you and reads `<money>/firefly/api/v1/…` with it. Nothing to paste; switching the link off in Core (yours under *Apps acting for me*, or the admin's under *Links*) shows *not connected* and stops the sync at once.

@@ -61,6 +61,12 @@ func newIsoHarness(t *testing.T) *isoHarness {
 					"user": map[string]any{"id": map[string]int{"owner": 1, "member": 7}[who], "email": who + "@example.com", "name": who, "role": "member"}, "app": map[string]any{"id": 5, "slug": "move", "name": "Pocket Move"}})
 				return
 			}
+			// Pocket Insights: pcx_<owner|member>_records (pocket:records)
+			if who, what, ok := strings.Cut(strings.TrimPrefix(in.Token, "pcx_"), "_"); ok && what == "records" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"active": true, "kind": "delegated", "scope": "pocket:records", "audience": "travel",
+					"user": map[string]any{"id": map[string]int{"owner": 1, "member": 7}[who], "email": who + "@example.com", "name": who, "role": "member"}, "app": map[string]any{"id": 12, "slug": "insights", "name": "Pocket Insights"}})
+				return
+			}
 			// Pocket Search, Day and Hub: pcx_<owner|member|admin2>_<search|day|widget>
 			if who, what, ok := strings.Cut(strings.TrimPrefix(in.Token, "pcx_"), "_"); ok && (what == "search" || what == "day" || what == "widget") {
 				_ = json.NewEncoder(w).Encode(map[string]any{"active": true, "kind": "delegated", "scope": "pocket:" + what, "audience": "travel",
