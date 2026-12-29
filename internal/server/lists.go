@@ -40,6 +40,7 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name     string   `json:"name"`
 		Kind     string   `json:"kind"`
+		Tags     []string `json:"tags"`
 		Template string   `json:"template"`
 		Items    []string `json:"items"`
 	}
@@ -52,7 +53,7 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	c := &store.Checklist{TripID: t.ID, Name: in.Name, Kind: in.Kind}
+	c := &store.Checklist{TripID: t.ID, Name: in.Name, Kind: in.Kind, Tags: cleanTags(in.Tags)}
 	if err := s.store.CreateChecklist(r.Context(), c); err != nil {
 		s.fail(w, err, "create checklist")
 		return
@@ -427,4 +428,44 @@ func (s *Server) handleDeleteDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	s.removeFile(d.Filename)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func cleanTags(input []string) []string {
+	tags := []string{}
+	seen := map[string]bool{}
+	for _, name := range input {
+		name = strings.TrimSpace(name)
+		key := strings.ToLower(name)
+		if name != "" && !seen[key] {
+			tags = append(tags, name)
+			seen[key] = true
+		}
+	}
+	return tags
+}
+
+func (s *Server) handleChecklistTags(w http.ResponseWriter, r *http.Request) {
+	if !s.canEdit(w, r) {
+		return
+	}
+	var in struct {
+		Tags []string `json:"tags"`
+	}
+	if decode(r, &in) != nil || in.Tags == nil {
+		writeErr(w, 400, "Provide a list of tags")
+		return
+	}
+	trip := tripFrom(r.Context()).trip.ID
+	tags := cleanTags(in.Tags)
+	err := s.store.SetChecklistTags(r.Context(), trip, idParam(r, "id"), tags)
+	if err == store.ErrNotFound {
+		writeErr(w, 404, "Checklist not found")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "save tags")
+		return
+	}
+	s.store.TouchTrip(r.Context(), trip)
+	writeJSON(w, 200, tags)
 }

@@ -38,7 +38,7 @@ export interface Expense {
   notes: string; created_at: string; updated_at: string
 }
 export interface ChecklistItem { id: number; checklist_id: number; text: string; done: boolean; assignee_id: number | null; sort_order: number; created_at: string }
-export interface Checklist { id: number; trip_id: number; name: string; kind: string; sort_order: number; created_at: string; items: ChecklistItem[] }
+export interface Checklist { tags: string[]; id: number; trip_id: number; name: string; kind: string; sort_order: number; created_at: string; items: ChecklistItem[] }
 export interface JournalEntry { id: number; trip_id: number; user_id: number; user_name: string; date: string; title: string; body: string; mood: string; lat: number | null; lng: number | null; created_at: string; updated_at: string }
 export interface Doc { id: number; trip_id: number; user_id: number; name: string; mime: string; bytes: number; kind: string; link_kind: string; link_id: number; created_at: string }
 export interface Activity { id: number; trip_id: number; user_id: number | null; user_name: string; action: string; subject: string; created_at: string }

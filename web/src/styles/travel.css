@@ -418,3 +418,19 @@ html, body { overflow-x: hidden; }
   input::-webkit-date-and-time-value { text-align: left; }
 }
 .hero .hero-body > .row { flex-wrap: wrap; }
+
+/* Checklist filters and per-list disclosure */
+.list-pills { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.list-pills button { border:1px solid var(--border); border-radius:999px; color:var(--text-2); padding:5px 13px; background:var(--surface); font-size:13px; overflow-wrap:anywhere; }
+.list-pills button:hover { background:var(--hover); }
+.list-pills button[aria-pressed=true] { color:var(--accent-ink); border-color:var(--accent); background:var(--accent-soft); }
+.overview-grid.checklist-grid { grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr)); }
+.checklist-grid .card-head { align-items:flex-start; flex-wrap:nowrap; gap:4px; padding-inline:14px; }
+.checklist-grid .card-head > .row { flex-wrap:nowrap; gap:1px; }
+.checklist-grid .card-head p { margin-left:23px; overflow-wrap:anywhere; }
+.list-heading { display:flex; min-height:24px; width:100%; min-width:0; align-items:center; gap:7px; padding:0; border:0; background:transparent; cursor:pointer; text-align:left; font:inherit; color:inherit; white-space:nowrap; }
+.list-heading .list-name { overflow:hidden; text-overflow:ellipsis; }
+.list-heading .icon { flex-shrink:0; color:var(--muted); }
+.list-heading:hover { color:var(--accent-ink); }
+.list-folded .card-body { display:none; }
+.list-folded .card-head { padding-bottom:14px; }

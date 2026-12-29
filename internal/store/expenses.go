@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	core "github.com/abjelosevic88/pocket-homelab-core/sdk"
 	"strings"
 )
@@ -170,7 +171,7 @@ func (s *Store) DeleteExternalExpensesNotIn(ctx context.Context, tripID int64, s
 
 // ListChecklists returns a trip's checklists with items.
 func (s *Store) ListChecklists(ctx context.Context, tripID int64) ([]Checklist, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, trip_id, name, kind, sort_order, created_at FROM checklists WHERE trip_id = ? ORDER BY sort_order, id`, tripID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, trip_id, name, kind, sort_order, created_at, tags FROM checklists WHERE trip_id = ? ORDER BY sort_order, id`, tripID)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +180,11 @@ func (s *Store) ListChecklists(ctx context.Context, tripID int64) ([]Checklist, 
 	idx := map[int64]int{}
 	for rows.Next() {
 		var c Checklist
-		if err := rows.Scan(&c.ID, &c.TripID, &c.Name, &c.Kind, &c.SortOrder, &c.CreatedAt); err != nil {
+		var tags string
+		if err := rows.Scan(&c.ID, &c.TripID, &c.Name, &c.Kind, &c.SortOrder, &c.CreatedAt, &tags); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(tags), &c.Tags); err != nil {
 			return nil, err
 		}
 		c.Items = []ChecklistItem{}
@@ -214,12 +219,27 @@ func (s *Store) CreateChecklist(ctx context.Context, c *Checklist) error {
 		c.Kind = "todo"
 	}
 	_ = s.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), 0) + 1 FROM checklists WHERE trip_id = ?`, c.TripID).Scan(&c.SortOrder)
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO checklists (trip_id, name, kind, sort_order) VALUES (?, ?, ?, ?)`, c.TripID, c.Name, c.Kind, c.SortOrder)
+	if c.Tags == nil {
+		c.Tags = []string{}
+	}
+	tags, _ := json.Marshal(c.Tags)
+	err := s.DB.QueryRowContext(ctx, `INSERT INTO checklists (trip_id, name, kind, sort_order, tags) VALUES (?, ?, ?, ?, ?) RETURNING id, created_at`, c.TripID, c.Name, c.Kind, c.SortOrder, string(tags)).Scan(&c.ID, &c.CreatedAt)
 	if err != nil {
 		return err
 	}
-	c.ID, _ = res.LastInsertId()
 	c.Items = []ChecklistItem{}
+	return nil
+}
+
+func (s *Store) SetChecklistTags(ctx context.Context, trip, id int64, tags []string) error {
+	data, _ := json.Marshal(tags)
+	res, err := s.DB.ExecContext(ctx, "UPDATE checklists SET tags=? WHERE trip_id=? AND id=?", string(data), trip, id)
+	if err != nil {
+		return err
+	}
+	if count, _ := res.RowsAffected(); count == 0 {
+		return ErrNotFound
+	}
 	return nil
 }
 

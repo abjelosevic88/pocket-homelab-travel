@@ -1,0 +1,1 @@
+ALTER TABLE checklists ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
