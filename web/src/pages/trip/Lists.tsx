@@ -6,6 +6,7 @@ import { cap } from '../../lib/format'
 import { Card, Confirm, Empty, Field, MenuButton, type MenuItem, Modal, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
+import { ChecklistGrip } from './ChecklistGrip'
 import { useTrip } from './ctx'
 
 type ListField = 'name' | 'tags'
@@ -19,7 +20,7 @@ function checklistTags(lists: Checklist[]) {
 }
 
 export function Checklists() {
-  const { ov, trip, canEdit, patch } = useTrip()
+  const { ov, trip, canEdit, patch, reload } = useTrip()
   const { toast } = useToast()
   const [filter, setFilter] = useState('')
   const [editing, edit] = useState<{ list: Checklist; field: ListField }>()
@@ -30,6 +31,33 @@ export function Checklists() {
   const [del, setDel] = useState<Checklist | null>(null)
   const base = `${V1}/trips/${trip.id}/checklists`
   const update = (lists: Checklist[]) => patch({ checklists: lists })
+  const [savingOrder, setSavingOrder] = useState(false)
+  const [announcement, announce] = useState('')
+  async function move(from: number, to: number) {
+    if (!canEdit || savingOrder || from === to || !visible[to]) return
+    const reordered = [...visible]
+    const [moved] = reordered.splice(from, 1)
+    reordered.splice(to, 0, moved)
+    // Only replace visible slots. Hidden checklists retain their positions.
+    const slots = new Set(visible.map(c => c.id))
+    let next = 0
+    const lists = ov.checklists.map((c, i) => ({
+      ...(slots.has(c.id) ? reordered[next++] : c), sort_order: i + 1,
+    }))
+    setSavingOrder(true)
+    update(lists)
+    try {
+      await api.put(base + '/reorder', {
+        previous: ov.checklists.map(c => c.id),
+        ids: lists.map(c => c.id),
+      })
+      announce(moved.name + ' moved to position ' + (to + 1) + ' of ' + visible.length)
+    } catch (e) {
+      update(ov.checklists)
+      toast((e as Error).message, 'err')
+      await reload()
+    } finally { setSavingOrder(false) }
+  }
   const toggle = async (c: Checklist, it: ChecklistItem) => {
     update(ov.checklists.map(l => l.id === c.id ? { ...l, items: l.items.map(x => x.id === it.id ? { ...x, done: !x.done } : x) } : l))
     try { await api.put(`${base}/items/${it.id}`, { done: !it.done }) } catch (e) { toast((e as Error).message, 'err') }
@@ -60,6 +88,7 @@ export function Checklists() {
   const total = visible.reduce((n, c) => n + c.items.length, 0), done = visible.reduce((n, c) => n + c.items.filter(i => i.done).length, 0)
   return (
     <>
+      <span className="sr-only" role="status">{announcement}</span>
       <div className="toolbar"><span className="muted">{total ? `${done} of ${total} done · ${Math.round(done / total * 100)}%` : 'Packing lists, to-dos before leaving, shopping — anything with a tick box.'}</span><span className="spacer" />{canEdit && <button type="button" className="btn primary sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} />List</button>}</div>
       {tags.size > 0 && <div className="list-pills" role="group" aria-label="Filter by tag">
         <button aria-pressed={!active} onClick={() => setFilter('')}>All</button>
@@ -72,7 +101,18 @@ export function Checklists() {
       }} />}
       {ov.checklists.length === 0 ? <Empty icon="checklist" title="No checklists">Start from a template: beach, city, hiking, winter…</Empty> : (
         <div className="overview-grid checklist-grid">
-          {visible.map(c => <ListCard key={c.id} onEdit={field => edit({ list: c, field })} c={c} canEdit={canEdit} onToggle={it => toggle(c, it)} onAdd={t => add(c, t)} onRemove={it => remove(c, it)} onRename={(it, t) => rename(c, it, t)} onClearDone={() => clearDone(c)} onReset={() => resetAll(c)} onDelete={() => setDel(c)} />)}
+          {visible.map((c, index) => (
+            <ListCard key={c.id} c={c} canEdit={canEdit}
+              grip={canEdit && visible.length > 1 && <ChecklistGrip name={c.name} index={index} move={to => move(index, to)} />}
+              onEdit={field => edit({ list: c, field })}
+              onToggle={it => toggle(c, it)}
+              onAdd={t => add(c, t)}
+              onRemove={it => remove(c, it)}
+              onRename={(it, t) => rename(c, it, t)}
+              onClearDone={() => clearDone(c)}
+              onReset={() => resetAll(c)}
+              onDelete={() => setDel(c)} />
+          ))}
         </div>
       )}
       {adding && <NewListModal tripId={trip.id} onClose={() => setAdding(false)} onSaved={c => { setAdding(false); setFilter(''); update([...ov.checklists, c]) }} />}
@@ -81,7 +121,7 @@ export function Checklists() {
   )
 }
 
-function ListCard({ c, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; onEdit: (field: ListField) => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
+function ListCard({ c, grip, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; grip: React.ReactNode; onEdit: (field: ListField) => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
   const { user } = useApp()
   const storageKey = ['trip-list', user?.id, c.trip_id, c.id, c.created_at].join(':')
   const [collapsed, collapse] = useState(() => {
@@ -111,12 +151,13 @@ function ListCard({ c, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onC
   }
   actions.push('sep', { label: 'Delete list', icon: 'trash', onSelect: onDelete, danger: true })
   return (
-    <Card className={collapsed ? 'list-folded' : ''} title={
+    <Card className={collapsed ? 'list-folded' : ''} title={<>
+      {grip}
       <button className="list-heading" title={c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
         <span className="list-name">{c.name}</span>
       </button>
-    } sub={c.tags.join(' · ')} actions={canEdit &&
+    </>} sub={c.tags.join(' · ')} actions={canEdit &&
       <MenuButton label={'More options for ' + c.name} className="btn ghost icon-only sm" align="right" width={190} items={actions}>
         <Icon name="more" size={18} />
       </MenuButton>

@@ -74,6 +74,44 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, c)
 }
 
+// Require the complete order so a stale client cannot overwrite another editor's changes.
+func (s *Server) handleReorderChecklists(w http.ResponseWriter, r *http.Request) {
+	if !s.canEdit(w, r) {
+		return
+	}
+	var in struct {
+		Previous []int64 `json:"previous"`
+		IDs      []int64 `json:"ids"`
+	}
+	if decode(r, &in) != nil || len(in.IDs) == 0 || len(in.IDs) != len(in.Previous) {
+		writeErr(w, 400, "expected the previous and new checklist order")
+		return
+	}
+	remaining := make(map[int64]bool, len(in.Previous))
+	for _, id := range in.Previous {
+		remaining[id] = true
+	}
+	for _, id := range in.IDs {
+		if !remaining[id] {
+			writeErr(w, 400, "invalid or repeated checklist ID")
+			return
+		}
+		delete(remaining, id)
+	}
+	tripID := tripFrom(r.Context()).trip.ID
+	err := s.store.ReorderChecklists(r.Context(), tripID, in.Previous, in.IDs)
+	if err == store.ErrConflict {
+		writeErr(w, 409, "Checklists changed. Try moving the list again.")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "reorder checklists")
+		return
+	}
+	s.store.TouchTrip(r.Context(), tripID)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) handleUpdateChecklist(w http.ResponseWriter, r *http.Request) {
 	if !s.canEdit(w, r) {
 		return

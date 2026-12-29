@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	core "github.com/abjelosevic88/pocket-homelab-core/sdk"
+	"slices"
 	"strings"
 )
 
@@ -241,6 +242,40 @@ func (s *Store) SetChecklistTags(ctx context.Context, trip, id int64, tags []str
 		return ErrNotFound
 	}
 	return nil
+}
+
+// ReorderChecklists changes only the list positions, atomically.
+func (s *Store) ReorderChecklists(ctx context.Context, tripID int64, previous, ids []int64) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, "SELECT id FROM checklists WHERE trip_id = ? ORDER BY sort_order, id", tripID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var current []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		current = append(current, id)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if !slices.Equal(previous, current) {
+		return ErrConflict
+	}
+	for i, id := range ids {
+		if _, err := tx.ExecContext(ctx, "UPDATE checklists SET sort_order = ? WHERE trip_id = ? AND id = ?", i+1, tripID, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // UpdateChecklist renames a list.

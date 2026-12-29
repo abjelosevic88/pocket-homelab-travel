@@ -391,6 +391,7 @@ func (s *Server) Router() http.Handler {
 
 				r.Get("/checklists", s.handleListChecklists)
 				r.Post("/checklists", s.handleCreateChecklist)
+				r.Put("/checklists/reorder", s.handleReorderChecklists)
 				r.Put("/checklists/{id}/tags", s.handleChecklistTags)
 				r.Put("/checklists/{id}", s.handleUpdateChecklist)
 				r.Delete("/checklists/{id}", s.handleDeleteChecklist)

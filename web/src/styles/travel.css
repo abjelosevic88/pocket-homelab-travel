@@ -428,9 +428,20 @@ html, body { overflow-x: hidden; }
 .checklist-grid .card-head { align-items:flex-start; flex-wrap:nowrap; gap:4px; padding-inline:14px; }
 .checklist-grid .card-head > .row { flex-wrap:nowrap; gap:1px; }
 .checklist-grid .card-head p { margin-left:23px; overflow-wrap:anywhere; }
-.list-heading { display:flex; min-height:24px; width:100%; min-width:0; align-items:center; gap:7px; padding:0; border:0; background:transparent; cursor:pointer; text-align:left; font:inherit; color:inherit; white-space:nowrap; }
+.list-heading { display:flex; min-height:24px; flex:1; min-width:0; align-items:center; gap:7px; padding:0; border:0; background:transparent; cursor:pointer; text-align:left; font:inherit; color:inherit; white-space:nowrap; }
 .list-heading .list-name { overflow:hidden; text-overflow:ellipsis; }
 .list-heading .icon { flex-shrink:0; color:var(--muted); }
 .list-heading:hover { color:var(--accent-ink); }
 .list-folded .card-body { display:none; }
 .list-folded .card-head { padding-bottom:14px; }
+.checklist-grid .card-head h2 { gap:2px; }
+.checklist-grid .card-head:has(.checklist-grip) p { margin-left:53px; }
+.checklist-grip { flex:none; cursor:grab; touch-action:none; user-select:none; }
+.checklist-grip:active { cursor:grabbing; }
+.checklist-grid .list-dragging { opacity:.55; }
+.checklist-grid .drop-before { box-shadow:-4px 0 var(--accent); }
+.checklist-grid .drop-after { box-shadow:4px 0 var(--accent); }
+@media (max-width: 800px) {
+  .checklist-grid .drop-before { box-shadow:0 -4px var(--accent); }
+  .checklist-grid .drop-after { box-shadow:0 4px var(--accent); }
+}
