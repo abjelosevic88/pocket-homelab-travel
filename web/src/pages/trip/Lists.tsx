@@ -151,17 +151,17 @@ function ListCard({ c, grip, onEdit, canEdit, onToggle, onAdd, onRemove, onRenam
   }
   actions.push('sep', { label: 'Delete list', icon: 'trash', onSelect: onDelete, danger: true })
   return (
-    <Card className={collapsed ? 'list-folded' : ''} title={<>
-      {grip}
+    <Card className={collapsed ? 'list-folded' : ''} title={
       <button className="list-heading" title={c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
         <span className="list-name">{c.name}</span>
       </button>
-    </>} sub={c.tags.join(' · ')} actions={canEdit &&
+    } sub={c.tags.join(' · ')} actions={canEdit && <>
+      {grip}
       <MenuButton label={'More options for ' + c.name} className="btn ghost icon-only sm" align="right" width={190} items={actions}>
         <Icon name="more" size={18} />
       </MenuButton>
-    }>
+    </>}>
       {!collapsed && <>
       {c.items.length > 0 && <div className="bar lg mb-sm"><span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} /></div>}
       {items.length === 0 && <p className="muted small">{c.items.length ? 'All done 🎉' : 'Empty — add items below, one per line.'}</p>}

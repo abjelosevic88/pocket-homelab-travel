@@ -424,7 +424,7 @@ html, body { overflow-x: hidden; }
 .list-pills button { border:1px solid var(--border); border-radius:999px; color:var(--text-2); padding:5px 13px; background:var(--surface); font-size:13px; overflow-wrap:anywhere; }
 .list-pills button:hover { background:var(--hover); }
 .list-pills button[aria-pressed=true] { color:var(--accent-ink); border-color:var(--accent); background:var(--accent-soft); }
-.overview-grid.checklist-grid { grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr)); }
+.overview-grid.checklist-grid { position:relative; grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr)); }
 .checklist-grid .card-head { align-items:flex-start; flex-wrap:nowrap; gap:4px; padding-inline:14px; }
 .checklist-grid .card-head > .row { flex-wrap:nowrap; gap:1px; }
 .checklist-grid .card-head p { margin-left:23px; overflow-wrap:anywhere; }
@@ -434,14 +434,23 @@ html, body { overflow-x: hidden; }
 .list-heading:hover { color:var(--accent-ink); }
 .list-folded .card-body { display:none; }
 .list-folded .card-head { padding-bottom:14px; }
-.checklist-grid .card-head h2 { gap:2px; }
-.checklist-grid .card-head:has(.checklist-grip) p { margin-left:53px; }
 .checklist-grip { flex:none; cursor:grab; touch-action:none; user-select:none; }
 .checklist-grip:active { cursor:grabbing; }
-.checklist-grid .list-dragging { opacity:.55; }
-.checklist-grid .drop-before { box-shadow:-4px 0 var(--accent); }
-.checklist-grid .drop-after { box-shadow:4px 0 var(--accent); }
-@media (max-width: 800px) {
-  .checklist-grid .drop-before { box-shadow:0 -4px var(--accent); }
-  .checklist-grid .drop-after { box-shadow:0 4px var(--accent); }
+.checklist-grid .list-dragging {
+  position:relative; border:1px dashed var(--accent); background:var(--accent-soft); overflow:hidden;
+}
+.list-dragging > * { opacity:0; }
+.list-dragging::before, .list-dragging::after {
+  content:""; position:absolute; left:18px; border-radius:6px; background:var(--accent); opacity:.22;
+}
+.list-dragging::before { top:22px; height:13px; width:46%; }
+.list-dragging:not(.list-folded)::after {
+  top:64px; width:70%; height:9px; color:var(--accent); opacity:.13;
+  box-shadow:0 28px, 0 56px, 0 84px;
+}
+.checklist-preview {
+  position:fixed; inset:0 auto auto 0; z-index:1000; pointer-events:none;
+  max-width:min(320px,70vw); overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  padding:10px 14px; border-radius:var(--radius-lg); background:var(--surface);
+  border:1px solid var(--accent); box-shadow:0 6px 20px #0002; font-weight:600;
 }
