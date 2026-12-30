@@ -214,6 +214,7 @@ type Expense struct {
 
 // Checklist groups items (packing, to-do before leaving, shopping…).
 type Checklist struct {
+	Tags      []string        `json:"tags"`
 	ID        int64           `json:"id"`
 	TripID    int64           `json:"trip_id"`
 	Name      string          `json:"name"`

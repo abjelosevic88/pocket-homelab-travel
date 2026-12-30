@@ -432,9 +432,10 @@ func (s *Server) handleAIPacking(w http.ResponseWriter, r *http.Request) {
 	}
 	t := tripFrom(r.Context()).trip
 	var in struct {
-		Name   string `json:"name"`
-		Notes  string `json:"notes"` // who is travelling, activities, constraints
-		Create bool   `json:"create"`
+		Name   string   `json:"name"`
+		Notes  string   `json:"notes"` // who is travelling, activities, constraints
+		Tags   []string `json:"tags"`
+		Create bool     `json:"create"`
 	}
 	_ = decode(r, &in)
 	ctx := r.Context()
@@ -489,7 +490,7 @@ Consider the season and weather, the planned activities, the transport, the leng
 	if name == "" {
 		name = "Packing"
 	}
-	cl := &store.Checklist{TripID: t.ID, Name: name, Kind: "packing"}
+	cl := &store.Checklist{TripID: t.ID, Name: name, Kind: "packing", Tags: cleanTags(in.Tags)}
 	if err := s.store.CreateChecklist(ctx, cl); err != nil {
 		s.fail(w, err, "create checklist")
 		return

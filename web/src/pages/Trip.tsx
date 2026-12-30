@@ -116,7 +116,7 @@ export default function TripPage() {
         {tab === 'map' && <MapTab />}
         {tab === 'stay' && <Stay />}
         {tab === 'budget' && <BudgetTab />}
-        {tab === 'lists' && <Checklists />}
+        {tab === 'lists' && <Checklists key={t.id} />}
         {tab === 'journal' && <Journal />}
         {tab === 'photos' && <Photos />}
         {tab === 'documents' && <Documents />}

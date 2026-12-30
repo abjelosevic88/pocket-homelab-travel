@@ -40,6 +40,7 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name     string   `json:"name"`
 		Kind     string   `json:"kind"`
+		Tags     []string `json:"tags"`
 		Template string   `json:"template"`
 		Items    []string `json:"items"`
 	}
@@ -52,7 +53,7 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	c := &store.Checklist{TripID: t.ID, Name: in.Name, Kind: in.Kind}
+	c := &store.Checklist{TripID: t.ID, Name: in.Name, Kind: in.Kind, Tags: cleanTags(in.Tags)}
 	if err := s.store.CreateChecklist(r.Context(), c); err != nil {
 		s.fail(w, err, "create checklist")
 		return
@@ -71,6 +72,44 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.LogActivity(r.Context(), t.ID, userFrom(r.Context()).ID, "added checklist", c.Name)
 	writeJSON(w, http.StatusCreated, c)
+}
+
+// Require the complete order so a stale client cannot overwrite another editor's changes.
+func (s *Server) handleReorderChecklists(w http.ResponseWriter, r *http.Request) {
+	if !s.canEdit(w, r) {
+		return
+	}
+	var in struct {
+		Previous []int64 `json:"previous"`
+		IDs      []int64 `json:"ids"`
+	}
+	if decode(r, &in) != nil || len(in.IDs) == 0 || len(in.IDs) != len(in.Previous) {
+		writeErr(w, 400, "expected the previous and new checklist order")
+		return
+	}
+	remaining := make(map[int64]bool, len(in.Previous))
+	for _, id := range in.Previous {
+		remaining[id] = true
+	}
+	for _, id := range in.IDs {
+		if !remaining[id] {
+			writeErr(w, 400, "invalid or repeated checklist ID")
+			return
+		}
+		delete(remaining, id)
+	}
+	tripID := tripFrom(r.Context()).trip.ID
+	err := s.store.ReorderChecklists(r.Context(), tripID, in.Previous, in.IDs)
+	if err == store.ErrConflict {
+		writeErr(w, 409, "Checklists changed. Try moving the list again.")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "reorder checklists")
+		return
+	}
+	s.store.TouchTrip(r.Context(), tripID)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleUpdateChecklist(w http.ResponseWriter, r *http.Request) {
@@ -427,4 +466,44 @@ func (s *Server) handleDeleteDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	s.removeFile(d.Filename)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func cleanTags(input []string) []string {
+	tags := []string{}
+	seen := map[string]bool{}
+	for _, name := range input {
+		name = strings.TrimSpace(name)
+		key := strings.ToLower(name)
+		if name != "" && !seen[key] {
+			tags = append(tags, name)
+			seen[key] = true
+		}
+	}
+	return tags
+}
+
+func (s *Server) handleChecklistTags(w http.ResponseWriter, r *http.Request) {
+	if !s.canEdit(w, r) {
+		return
+	}
+	var in struct {
+		Tags []string `json:"tags"`
+	}
+	if decode(r, &in) != nil || in.Tags == nil {
+		writeErr(w, 400, "Provide a list of tags")
+		return
+	}
+	trip := tripFrom(r.Context()).trip.ID
+	tags := cleanTags(in.Tags)
+	err := s.store.SetChecklistTags(r.Context(), trip, idParam(r, "id"), tags)
+	if err == store.ErrNotFound {
+		writeErr(w, 404, "Checklist not found")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "save tags")
+		return
+	}
+	s.store.TouchTrip(r.Context(), trip)
+	writeJSON(w, 200, tags)
 }

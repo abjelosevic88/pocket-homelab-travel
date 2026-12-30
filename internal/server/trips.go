@@ -468,7 +468,7 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 	}
 	lists, _ := s.store.ListChecklists(ctx, src.ID)
 	for _, c := range lists {
-		nc := store.Checklist{TripID: nt.ID, Name: c.Name, Kind: c.Kind}
+		nc := store.Checklist{TripID: nt.ID, Name: c.Name, Kind: c.Kind, Tags: c.Tags}
 		if err := s.store.CreateChecklist(ctx, &nc); err == nil {
 			for _, it := range c.Items {
 				_ = s.store.AddChecklistItem(ctx, nt.ID, &store.ChecklistItem{ChecklistID: nc.ID, Text: it.Text})

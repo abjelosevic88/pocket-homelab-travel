@@ -1324,7 +1324,7 @@ func (s *Server) importTrip(ctx context.Context, u *store.User, ex TripExport, k
 		_ = s.store.CreateExpense(ctx, &e)
 	}
 	for _, c := range ex.Checklists {
-		nc := store.Checklist{TripID: t.ID, Name: c.Name, Kind: c.Kind}
+		nc := store.Checklist{TripID: t.ID, Name: c.Name, Kind: c.Kind, Tags: cleanTags(c.Tags)}
 		if err := s.store.CreateChecklist(ctx, &nc); err == nil {
 			for _, it := range c.Items {
 				_ = s.store.AddChecklistItem(ctx, t.ID, &store.ChecklistItem{ChecklistID: nc.ID, Text: it.Text, Done: it.Done})
