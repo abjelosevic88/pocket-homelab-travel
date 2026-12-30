@@ -6,7 +6,7 @@ import { cap } from '../../lib/format'
 import { Card, Confirm, Empty, Field, MenuButton, type MenuItem, Modal, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
-import { ChecklistGrip } from './ChecklistGrip'
+import { useChecklistDrag } from './useChecklistDrag'
 import { useTrip } from './ctx'
 
 type ListField = 'name' | 'tags'
@@ -103,7 +103,7 @@ export function Checklists() {
         <div className="overview-grid checklist-grid">
           {visible.map((c, index) => (
             <ListCard key={c.id} c={c} canEdit={canEdit}
-              grip={canEdit && visible.length > 1 && <ChecklistGrip name={c.name} index={index} move={to => move(index, to)} />}
+              index={index} move={canEdit && visible.length > 1 ? to => move(index, to) : undefined}
               onEdit={field => edit({ list: c, field })}
               onToggle={it => toggle(c, it)}
               onAdd={t => add(c, t)}
@@ -121,7 +121,8 @@ export function Checklists() {
   )
 }
 
-function ListCard({ c, grip, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; grip: React.ReactNode; onEdit: (field: ListField) => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
+function ListCard({ c, index, move, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; index: number; move?: (to: number) => void; onEdit: (field: ListField) => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
+  const drag = useChecklistDrag(index, move)
   const { user } = useApp()
   const storageKey = ['trip-list', user?.id, c.trip_id, c.id, c.created_at].join(':')
   const [collapsed, collapse] = useState(() => {
@@ -152,16 +153,15 @@ function ListCard({ c, grip, onEdit, canEdit, onToggle, onAdd, onRemove, onRenam
   actions.push('sep', { label: 'Delete list', icon: 'trash', onSelect: onDelete, danger: true })
   return (
     <Card className={collapsed ? 'list-folded' : ''} title={
-      <button className="list-heading" title={c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
+      <button {...drag} className="list-heading" title={move ? c.name + ' · Drag to reorder' : c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
         <span className="list-name">{c.name}</span>
       </button>
-    } sub={c.tags.join(' · ')} actions={canEdit && <>
-      {grip}
+    } sub={c.tags.join(' · ')} actions={canEdit &&
       <MenuButton label={'More options for ' + c.name} className="btn ghost icon-only sm" align="right" width={190} items={actions}>
         <Icon name="more" size={18} />
       </MenuButton>
-    </>}>
+    }>
       {!collapsed && <>
       {c.items.length > 0 && <div className="bar lg mb-sm"><span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} /></div>}
       {items.length === 0 && <p className="muted small">{c.items.length ? 'All done 🎉' : 'Empty — add items below, one per line.'}</p>}

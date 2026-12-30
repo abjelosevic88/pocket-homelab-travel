@@ -1,21 +1,17 @@
 import { useEffect, useRef } from 'react'
-import { Icon } from '../../components/icons'
 
-// Capture the pointer on the grip only. The rest of the card stays scrollable
-// and its text inputs and checkboxes keep their usual behaviour.
-export function ChecklistGrip({ name, index, move }: {
-  name: string
-  index: number
-  move: (to: number) => void
-}) {
+export function useChecklistDrag(index: number, move?: (to: number) => void) {
+  const dragged = useRef(false)
   const cancel = useRef<() => void>(() => {})
   useEffect(() => () => cancel.current(), [])
 
   function begin(e: React.PointerEvent<HTMLButtonElement>) {
-    if (!e.isPrimary || e.button !== 0) return
-    const grip = e.currentTarget
-    const grid = grip.closest<HTMLElement>('.checklist-grid')
-    const scroller = grip.closest('.content')
+    if (!e.isPrimary || e.button !== 0 || !move) return
+    dragged.current = false
+    const commit = move
+    const heading = e.currentTarget
+    const grid = heading.closest<HTMLElement>('.checklist-grid')
+    const scroller = heading.closest('.content')
     if (!grid) return
 
     const cards = Array.from(grid.children) as HTMLElement[]
@@ -23,10 +19,14 @@ export function ChecklistGrip({ name, index, move }: {
     const source = cards[index]
     const id = e.pointerId
     let x = e.clientX, y = e.clientY, target = index, frame = 0
-    let preview: HTMLDivElement | undefined
+    const rect = source.getBoundingClientRect()
+    const offsetX = x - rect.left, offsetY = y - rect.top
+    const tilt = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.5
+    const touch = e.pointerType === 'touch'
+    let preview: HTMLElement | undefined
     let inside = false, lastTop = e.clientY - grid.getBoundingClientRect().top
     const animations = new Map<HTMLElement, Animation>()
-    grip.setPointerCapture(id)
+    heading.setPointerCapture(id)
 
     // CSS order keeps React's cards mounted and pointer capture intact.
     // Measure layout offsets so in-flight animations never affect hit testing.
@@ -54,7 +54,7 @@ export function ChecklistGrip({ name, index, move }: {
       ordered.splice(next, 0, source)
       target = next
       ordered.forEach((card, i) => { card.style.order = String(i) })
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (!tilt) return
       previous.forEach((card, i) => {
         if (card === source) return
         const old = positions[i]
@@ -79,30 +79,49 @@ export function ChecklistGrip({ name, index, move }: {
       frame = requestAnimationFrame(scroll)
     }
 
+    function position() {
+      if (!preview) return
+      preview.style.transform = `translate(${x - offsetX}px, ${y - offsetY}px) rotate(${tilt}deg)`
+      locate()
+    }
+
+    function lift() {
+      dragged.current = true
+      preview = source.cloneNode(true) as HTMLElement
+      preview.inert = true
+      preview.setAttribute('aria-hidden', 'true')
+      preview.classList.add('checklist-preview')
+      preview.style.width = rect.width + 'px'
+      preview.style.transformOrigin = `${offsetX}px ${offsetY}px`
+      document.body.append(preview)
+      source.classList.add('list-dragging')
+      position()
+      scroll()
+    }
+
+    // Let a swipe scroll until a long press has lifted the card.
+    const hold = touch ? window.setTimeout(lift, 300) : undefined
+    function onTouchMove(event: TouchEvent) {
+      if (event.touches.length > 1) stop()
+      else if (preview && event.cancelable) event.preventDefault()
+    }
+
     function track(event: PointerEvent) {
       if (event.pointerId !== id) return
       x = event.clientX
       y = event.clientY
-      if (!preview) {
-        if (Math.hypot(x - e.clientX, y - e.clientY) < 5) return
-        preview = document.createElement('div')
-        preview.className = 'checklist-preview'
-        preview.textContent = name
-        preview.setAttribute('aria-hidden', 'true')
-        document.body.append(preview)
-        source.classList.add('list-dragging')
-        scroll()
+      if (preview) position()
+      else if (Math.hypot(x - e.clientX, y - e.clientY) >= (touch ? 9 : 5)) {
+        if (touch) stop()
+        else lift()
       }
-      const px = Math.min(x + 12, window.innerWidth - preview.offsetWidth - 8)
-      preview.style.transform = `translate(${px}px, ${y + 12}px)`
-      locate()
     }
 
     function finish(event: PointerEvent) {
       if (event.pointerId !== id) return
-      track(event)
+      if (preview) track(event)
       stop()
-      if (inside && target !== index) move(target)
+      if (inside && target !== index) commit(target)
     }
 
     function escape(event: KeyboardEvent) {
@@ -110,34 +129,44 @@ export function ChecklistGrip({ name, index, move }: {
     }
 
     function stop() {
+      window.clearTimeout(hold)
+      heading.removeEventListener('touchmove', onTouchMove)
+      heading.removeEventListener('pointercancel', stop)
       cancelAnimationFrame(frame)
       source.classList.remove('list-dragging')
       preview?.remove()
       animations.forEach(animation => animation.cancel())
       cards.forEach(card => card.style.removeProperty('order'))
-      grip.removeEventListener('pointermove', track)
-      grip.removeEventListener('pointerup', finish)
-      grip.removeEventListener('lostpointercapture', stop)
+      heading.removeEventListener('pointermove', track)
+      heading.removeEventListener('pointerup', finish)
+      heading.removeEventListener('lostpointercapture', stop)
       document.removeEventListener('keydown', escape)
-      if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id)
+      if (heading.hasPointerCapture(id)) heading.releasePointerCapture(id)
       cancel.current = () => {}
     }
     cancel.current = stop
-    grip.addEventListener('pointermove', track)
-    grip.addEventListener('pointerup', finish)
-    grip.addEventListener('lostpointercapture', stop)
+    if (touch) heading.addEventListener('touchmove', onTouchMove, { passive: false })
+    heading.addEventListener('pointercancel', stop)
+    heading.addEventListener('pointermove', track)
+    heading.addEventListener('pointerup', finish)
+    heading.addEventListener('lostpointercapture', stop)
     document.addEventListener('keydown', escape)
   }
 
-  return <button type="button" className="icon-btn checklist-grip"
-    aria-label={'Reorder ' + name} aria-keyshortcuts="ArrowUp ArrowDown"
-    title="Drag or use the up and down arrows to reorder" onPointerDown={begin}
-    onKeyDown={e => {
+  if (!move) return {}
+  return {
+    'aria-keyshortcuts': 'ArrowUp ArrowDown',
+    'aria-description': 'Drag or use the up and down arrows to reorder',
+    onPointerDown: begin,
+    onClickCapture(e: React.MouseEvent<HTMLButtonElement>) {
+      // The browser can dispatch a click after pointerup, even on a cancelled drag.
+      if (dragged.current && e.detail !== 0) e.stopPropagation()
+    },
+    onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault()
         move(index + (e.key === 'ArrowUp' ? -1 : 1))
       }
-    }}>
-    <Icon name="grip" size={18} strokeWidth={3} />
-  </button>
+    },
+  }
 }
