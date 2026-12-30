@@ -26,7 +26,7 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
     let preview: HTMLElement | undefined
     let inside = false, lastTop = e.clientY - grid.getBoundingClientRect().top
     const animations = new Map<HTMLElement, Animation>()
-    heading.setPointerCapture(id)
+    if (!touch) heading.setPointerCapture(id)
 
     // CSS order keeps React's cards mounted and pointer capture intact.
     // Measure layout offsets so in-flight animations never affect hit testing.
@@ -86,6 +86,7 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
     }
 
     function lift() {
+      if (touch) heading.setPointerCapture(id)
       dragged.current = true
       preview = source.cloneNode(true) as HTMLElement
       preview.inert = true

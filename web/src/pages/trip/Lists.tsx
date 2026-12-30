@@ -120,9 +120,9 @@ export function Checklists() {
         {canEdit && <button type="button" className="btn primary sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} />List</button>}
       </div>
       {tags.size > 0 && <div className="list-pills" role="group" aria-label="Filter by tag">
-        <button aria-pressed={!active} onClick={() => setFilter('')}>All</button>
+        <button type="button" aria-pressed={!active} onClick={() => setFilter('')}>All</button>
         {[...tags].sort((a, b) => a[0].localeCompare(b[0])).map(([key, label]) =>
-          <button key={key} aria-pressed={key === active} onClick={() => setFilter(key)}>{label}</button>)}
+          <button type="button" key={key} aria-pressed={key === active} onClick={() => setFilter(key)}>{label}</button>)}
       </div>}
       {editing && <ListEditor {...editing} close={() => edit(undefined)} saved={changes => {
         update(ov.checklists.map(c => c.id === editing.list.id ? { ...c, ...changes } : c))
@@ -174,14 +174,20 @@ function ListCard({ c, collapsed, toggleCollapsed, index, move, onEdit, canEdit,
       <button {...drag} className="list-heading" title={move ? c.name + ' · Drag to reorder' : c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
         <span className="list-name">{c.name}</span>
+        {collapsed && <span className="list-progress muted small">{done}/{c.items.length}</span>}
       </button>
     } sub={c.tags.join(' · ')} actions={canEdit &&
       <MenuButton label={'More options for ' + c.name} className="btn ghost icon-only sm" align="right" width={190} items={actions}>
         <Icon name="more" size={18} />
       </MenuButton>
     }>
+      {c.items.length > 0 && (
+        <div className={collapsed ? 'bar' : 'bar lg mb-sm'} role="progressbar" aria-label={c.name}
+          aria-valuenow={done} aria-valuemax={c.items.length}>
+          <span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} />
+        </div>
+      )}
       {!collapsed && <>
-      {c.items.length > 0 && <div className="bar lg mb-sm"><span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} /></div>}
       {items.length === 0 && <p className="muted small">{c.items.length ? 'All done 🎉' : 'Empty — add items below, one per line.'}</p>}
       {items.map(it => (
         <div key={it.id} className={`checklist-item ${it.done ? 'done' : ''}`}>
