@@ -390,9 +390,14 @@ func (s *Server) Router() http.Handler {
 				r.Post("/money/sync", s.handleMoneySync)
 				r.Post("/firefly/sync", s.handleMoneySync) // before v0.6.0
 
+				r.Get("/notes", s.handleNotes)
+				r.Post("/notes", s.handleNotes)
+				r.Put("/notes/reorder", s.reorder(s.store.ReorderNotes))
+				r.Put("/notes/{id}", s.handleNotes)
+				r.Delete("/notes/{id}", s.handleNotes)
 				r.Get("/checklists", s.handleListChecklists)
 				r.Post("/checklists", s.handleCreateChecklist)
-				r.Put("/checklists/reorder", s.handleReorderChecklists)
+				r.Put("/checklists/reorder", s.reorder(s.store.ReorderChecklists))
 				r.Put("/checklists/{id}/tags", s.handleChecklistTags)
 				r.Put("/checklists/{id}", s.handleUpdateChecklist)
 				r.Delete("/checklists/{id}", s.handleDeleteChecklist)

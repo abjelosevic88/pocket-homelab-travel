@@ -6,7 +6,8 @@ import { cap } from '../../lib/format'
 import { Card, Confirm, Empty, Field, MenuButton, type MenuItem, Modal, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
-import { useChecklistDrag } from './useChecklistDrag'
+import { useReorder } from './useReorder'
+import { useSortDrag } from './useSortDrag'
 import { useTrip } from './ctx'
 
 type ListField = 'name' | 'tags'
@@ -20,7 +21,7 @@ function checklistTags(lists: Checklist[]) {
 }
 
 export function Checklists() {
-  const { ov, trip, canEdit, patch, reload } = useTrip()
+  const { ov, trip, canEdit, patch } = useTrip()
   const { toast } = useToast()
   const [filter, setFilter] = useState('')
   const [editing, edit] = useState<{ list: Checklist; field: ListField }>()
@@ -52,33 +53,8 @@ export function Checklists() {
   const [del, setDel] = useState<Checklist | null>(null)
   const base = `${V1}/trips/${trip.id}/checklists`
   const update = (lists: Checklist[]) => patch({ checklists: lists })
-  const [savingOrder, setSavingOrder] = useState(false)
-  const [announcement, announce] = useState('')
-  async function move(from: number, to: number) {
-    if (!canEdit || savingOrder || from === to || !visible[to]) return
-    const reordered = [...visible]
-    const [moved] = reordered.splice(from, 1)
-    reordered.splice(to, 0, moved)
-    // Only replace visible slots. Hidden checklists retain their positions.
-    const slots = new Set(visible.map(c => c.id))
-    let next = 0
-    const lists = ov.checklists.map((c, i) => ({
-      ...(slots.has(c.id) ? reordered[next++] : c), sort_order: i + 1,
-    }))
-    setSavingOrder(true)
-    update(lists)
-    try {
-      await api.put(base + '/reorder', {
-        previous: ov.checklists.map(c => c.id),
-        ids: lists.map(c => c.id),
-      })
-      announce(moved.name + ' moved to position ' + (to + 1) + ' of ' + visible.length)
-    } catch (e) {
-      update(ov.checklists)
-      toast((e as Error).message, 'err')
-      await reload()
-    } finally { setSavingOrder(false) }
-  }
+  const { move, announcement } = useReorder(base, ov.checklists, visible,
+    lists => update(lists.map((c, i) => ({ ...c, sort_order: i + 1 }))), c => c.name)
   const toggle = async (c: Checklist, it: ChecklistItem) => {
     update(ov.checklists.map(l => l.id === c.id ? { ...l, items: l.items.map(x => x.id === it.id ? { ...x, done: !x.done } : x) } : l))
     try { await api.put(`${base}/items/${it.id}`, { done: !it.done }) } catch (e) { toast((e as Error).message, 'err') }
@@ -129,11 +105,11 @@ export function Checklists() {
         edit(undefined)
       }} />}
       {ov.checklists.length === 0 ? <Empty icon="checklist" title="No checklists">Start from a template: beach, city, hiking, winter…</Empty> : (
-        <div className="overview-grid checklist-grid">
+        <div data-sortable className="overview-grid checklist-grid">
           {visible.map((c, index) => (
             <ListCard key={c.id} c={c} canEdit={canEdit}
               collapsed={isCollapsed(c)} toggleCollapsed={() => setCollapsed([c], !isCollapsed(c))}
-              index={index} move={canEdit && visible.length > 1 ? to => move(index, to) : undefined}
+              index={index} move={move?.(index)}
               onEdit={field => edit({ list: c, field })}
               onToggle={it => toggle(c, it)}
               onAdd={t => add(c, t)}
@@ -152,7 +128,7 @@ export function Checklists() {
 }
 
 function ListCard({ c, collapsed, toggleCollapsed, index, move, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; collapsed: boolean; toggleCollapsed: () => void; index: number; move?: (to: number) => void; onEdit: (field: ListField) => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
-  const drag = useChecklistDrag(index, move)
+  const drag = useSortDrag(index, move)
   const [text, setText] = useState('')
   const [hideDone, setHideDone] = useState(false)
   const done = c.items.filter(i => i.done).length

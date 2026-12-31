@@ -4,7 +4,7 @@ import { api, V1 } from '../lib/api'
 import type { DayWeather, Expense, JournalEntry, Lodging, Overview, Photo, Place, Route, TimelineDay, Transport, Trip } from '../lib/types'
 import { STATUS_LABEL } from '../lib/types'
 import { daysBetween, fmtRange, plural, todayISO } from '../lib/format'
-import { Loading, Tabs, useToast } from '../components/ui'
+import { Loading, Segmented, Tabs, useToast } from '../components/ui'
 import { Icon } from '../components/icons'
 import { TRIP_TABS } from '../components/CommandPalette'
 import { useApp } from '../lib/app-context'
@@ -17,6 +17,7 @@ import { MapTab } from './trip/MapTab'
 import { Stay, LodgingModal, TransportModal } from './trip/Stay'
 import { BudgetTab, ExpenseModal } from './trip/Budget'
 import { Checklists } from './trip/Lists'
+import { Notes } from './trip/Notes'
 import { Journal, JournalModal } from './trip/Journal'
 import { Photos } from './trip/Photos'
 import { Documents } from './trip/Documents'
@@ -110,7 +111,7 @@ export default function TripPage() {
           </div>
         </div>
       </div>
-      <div className="trip-tabs"><Tabs tabs={TABS} value={tab} onChange={go} /></div>
+      <div className="trip-tabs"><Tabs tabs={TABS} value={tab === 'journal' ? 'notes' : tab} onChange={go} /></div>
       <div className="mt">
         {tab === 'overview' && <OverviewTab />}
         {tab === 'itinerary' && <Itinerary />}
@@ -119,7 +120,14 @@ export default function TripPage() {
         {tab === 'stay' && <Stay />}
         {tab === 'budget' && <BudgetTab />}
         {tab === 'lists' && <Checklists key={t.id} />}
-        {tab === 'journal' && <Journal />}
+        {(tab === 'notes' || tab === 'journal') && <>
+          <div className="mb">
+            <Segmented label="Trip writing" value={tab} onChange={go} options={[
+              { value: 'journal', label: 'Journal' }, { value: 'notes', label: 'Notes' },
+            ]} />
+          </div>
+          {tab === 'journal' ? <Journal /> : <Notes key={t.id} />}
+        </>}
         {tab === 'photos' && <Photos />}
         {tab === 'documents' && <Documents />}
         {tab === 'settings' && <TripSettings />}

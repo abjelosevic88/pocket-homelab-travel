@@ -8,7 +8,7 @@ import { TripThumb, tripWhen } from './Sidebar'
 
 export interface PaletteCommand { id: string; label: string; icon: string; hint?: string; keywords?: string; run: () => void }
 
-export const TRIP_TABS: [string, string, string][] = [['overview', 'Overview', 'luggage'], ['itinerary', 'Itinerary', 'calendar'], ['places', 'Places', 'pin'], ['map', 'Map', 'map'], ['stay', 'Stay & transport', 'bed'], ['budget', 'Budget', 'wallet'], ['lists', 'Checklists', 'checklist'], ['journal', 'Journal', 'book'], ['photos', 'Photos', 'camera'], ['documents', 'Documents', 'file'], ['settings', 'Settings', 'settings']]
+export const TRIP_TABS: [string, string, string][] = [['overview', 'Overview', 'luggage'], ['itinerary', 'Itinerary', 'calendar'], ['places', 'Places', 'pin'], ['map', 'Map', 'map'], ['stay', 'Stay & transport', 'bed'], ['budget', 'Budget', 'wallet'], ['lists', 'Checklists', 'checklist'], ['notes', 'Notes', 'book'], ['photos', 'Photos', 'camera'], ['documents', 'Documents', 'file'], ['settings', 'Settings', 'settings']]
 
 export function CommandPalette({ onClose, commands }: { onClose: () => void; commands: PaletteCommand[] }) {
   const { trips } = useApp()
@@ -27,7 +27,7 @@ export function CommandPalette({ onClose, commands }: { onClose: () => void; com
       const text = `${t.name} ${t.destination} ${t.start_date.slice(0, 4)}`
       if (n && !hit(text)) {
         // "lisbon budget" → the Budget tab of the Lisbon trip
-        for (const [tab, label, icon] of TRIP_TABS) if (tab !== 'overview' && hit(`${text} ${label}`) && words.some(w => label.toLowerCase().includes(w)))
+        for (const [tab, label, icon] of [...TRIP_TABS, ['journal', 'Journal', 'book']]) if (tab !== 'overview' && hit(`${text} ${label}`) && words.some(w => label.toLowerCase().includes(w)))
           out.push({ key: `t${t.id}-${tab}`, group: 'Trips', icon: <Icon name={icon} size={16} />, label: `${t.name} — ${label}`, run: () => navigate(`/trips/${t.id}/${tab}`) })
         continue
       }

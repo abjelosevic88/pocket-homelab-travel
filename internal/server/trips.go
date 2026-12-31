@@ -466,6 +466,10 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 		e.Date = shiftDate(e.Date)
 		_ = s.store.CreateExpense(ctx, &e)
 	}
+	notes, _ := s.store.ListNotes(ctx, src.ID)
+	for i := len(notes) - 1; i >= 0; i-- {
+		_ = s.store.CreateNote(ctx, nt.ID, &notes[i])
+	}
 	lists, _ := s.store.ListChecklists(ctx, src.ID)
 	for _, c := range lists {
 		nc := store.Checklist{TripID: nt.ID, Name: c.Name, Kind: c.Kind, Tags: c.Tags}
@@ -499,6 +503,11 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 	lodging, _ := s.store.ListLodging(ctx, t.ID)
 	transport, _ := s.store.ListTransport(ctx, t.ID)
 	expenses, _ := s.store.ListExpenses(ctx, t.ID)
+	notes, err := s.store.ListNotes(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "notes")
+		return
+	}
 	lists, _ := s.store.ListChecklists(ctx, t.ID)
 	journal, _ := s.store.ListJournal(ctx, t.ID)
 	docs, _ := s.store.ListDocuments(ctx, t.ID)
@@ -524,7 +533,7 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"world_clocks": clockPrefs,
 		"trip":         t, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
-		"checklists": lists, "journal": journal, "documents": docs, "budget": budget,
+		"notes": notes, "checklists": lists, "journal": journal, "documents": docs, "budget": budget,
 		"integrations": map[string]any{
 			"firefly": map[string]any{"configured": moneyVia != "", "via": moneyVia, "tag": t.FireflyTag, "synced_at": syncedAt},
 			// "dawarich" is the recorded route, from Pocket Movement or Dawarich (source)

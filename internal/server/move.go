@@ -38,6 +38,7 @@ func (s *Server) handleExportAll(w http.ResponseWriter, r *http.Request) {
 		ex.Lodging, _ = s.store.ListLodging(ctx, t.ID)
 		ex.Transport, _ = s.store.ListTransport(ctx, t.ID)
 		ex.Expenses, _ = s.store.ListExpenses(ctx, t.ID)
+		ex.Notes, _ = s.store.ListNotes(ctx, t.ID)
 		ex.Checklists, _ = s.store.ListChecklists(ctx, t.ID)
 		ex.Journal, _ = s.store.ListJournal(ctx, t.ID)
 		out.Trips = append(out.Trips, ex)

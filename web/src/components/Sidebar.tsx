@@ -122,7 +122,7 @@ function TripRow({ t, onAdd, onNavigate }: { t: Trip; onAdd: (k: AddKind, t?: Tr
     { label: 'Map', icon: 'map', onSelect: () => go('map') },
     { label: 'Budget', icon: 'wallet', onSelect: () => go('budget') },
     { label: 'Checklists', icon: 'checklist', onSelect: () => go('lists') },
-    { label: 'Journal', icon: 'book', onSelect: () => go('journal') },
+    { label: 'Notes', icon: 'book', onSelect: () => go('notes') },
     { label: 'Photos', icon: 'camera', onSelect: () => go('photos') },
     'sep',
     { label: 'Trip settings', icon: 'settings', onSelect: () => go('settings') },
