@@ -11,6 +11,7 @@ import { Select } from '../../components/Select'
 import { AmountInput } from '../../components/Money'
 import { GeoSearch } from '../../components/GeoSearch'
 import { useTrip } from './ctx'
+import { ClockPreferences } from './WorldClocks'
 
 export function TripSettings() {
   const { trip, isOwner, canEdit, reload, edit, ov } = useTrip()
@@ -67,6 +68,7 @@ export function TripSettings() {
         <pre className="small">{calUrl}{tokens && tokens.length ? 'pt_… (your token)' : 'pt_…'}</pre>
         {status?.auth_mode === 'none' && <p className="muted small">Login is off on this server; any token still works for the feed.</p>}
       </Card>
+      <ClockPreferences key={trip.id} />
       <Card title="Danger zone">
         <div className="row wrap">
           <button type="button" className="btn sm" onClick={() => setDup(true)}><Icon name="copy" size={14} />Duplicate trip…</button>

@@ -1,0 +1,27 @@
+/* Share the top row with the countdown, keeping the title and dates full width. */
+.hero .trip-header:has(.clock-strip) {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) fit-content(60%);
+  gap:0 10px;
+  align-items:center;
+}
+.trip-header:has(.clock-strip) > .trip-header-info { display:contents; }
+.trip-header:has(.clock-strip) .trip-header-info > .row { grid-area:1 / 1; flex-wrap:wrap; }
+.trip-header:has(.clock-strip) h1,
+.trip-header:has(.clock-strip) .meta-line { grid-column:1 / -1; }
+.trip-header:has(.clock-strip) > .row { grid-column:1 / -1; justify-content:flex-end; margin-top:16px; }
+.clock-strip {
+  grid-area:1 / 2; justify-self:end; min-width:0; margin-bottom:6px;
+  display:flex; overflow-x:auto; max-width:100%; gap:14px; scrollbar-width:thin;
+  text-shadow:0 1px 4px #000b; font-variant-numeric:tabular-nums;
+}
+.world-clock {
+  display:flex; flex:none; flex-direction:column; align-items:center; justify-content:flex-end;
+  min-width:0; gap:1px; line-height:1.15; white-space:nowrap;
+}
+.world-clock time { font-size:14px; font-weight:500; color:rgb(255 255 255 / 86%); }
+.world-clock span { max-width:12ch; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:rgb(255 255 255 / 72%); }
+.clock-form, .clock-edit { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.clock-form { border:0; padding:0; margin:0; }
+.clock-edit { border-top:1px solid var(--border); padding-top:10px; gap:6px; }
+.clock-edit input { min-width:0; }
