@@ -6,6 +6,7 @@ import { Card, Confirm, Empty, Field, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
 import { Article, WritingEditor } from './WritingEditor'
+import { journalDraft } from './journalDraft'
 import { useTrip } from './ctx'
 
 const MOODS = ['😊', '🤩', '😌', '😴', '🥾', '🍷', '🌧', '😅', '🤒', '😍']
@@ -43,11 +44,11 @@ export function Journal() {
 export function JournalModal({ trip, item, defaults = {}, onClose, onSaved }: { trip: Trip; item: JournalEntry | null; defaults?: Record<string, unknown>; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast()
   const [initial] = useState(() => item
-    ? { ...item, markdown: item.markdown === true }
+    ? journalDraft(item)
     : { date: todayISO(), title: '', body: '', mood: '', markdown: true, ...defaults })
   const [f, setF] = useState(initial)
   const dirty = f.date !== initial.date || f.title !== initial.title || f.mood !== initial.mood ||
-    f.body !== initial.body || f.markdown !== initial.markdown
+    f.body !== initial.body
   const [del, setDel] = useState(false)
   const base = `${V1}/trips/${trip.id}/journal`
   const days = dateRange(trip.start_date, trip.end_date)
@@ -62,8 +63,7 @@ export function JournalModal({ trip, item, defaults = {}, onClose, onSaved }: { 
   const remove = async () => { try { await api.del(`${base}/${item!.id}`); onSaved() } catch (e) { toast((e as Error).message, 'err') } }
   return <>
     <WritingEditor title={item ? 'Edit entry' : 'New journal entry'} body={f.body}
-      onChange={body => setF({ ...f, body })} markdown={f.markdown} autoFocus
-      onMarkdownChange={markdown => setF({ ...f, markdown })} dirty={dirty}
+      onChange={body => setF({ ...f, body })} autoFocus dirty={dirty}
       disabled={!f.title.trim() && !f.body.trim()} saveLabel="Save entry" save={save}
       close={onClose} onDelete={item ? () => setDel(true) : undefined}>
       <div className="two-col tight">

@@ -491,11 +491,11 @@ html, body { overflow-x: hidden; }
   display:grid; height:100%; gap:14px; grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto auto minmax(6rem,1fr);
 }
-.note-editor .plain-preview { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; line-height:1.6; }
 .journal-detail .j-body { margin-top: 0; }
 .note-editor .modal-foot { flex-wrap:wrap; }
 textarea.note-source { height:100%; font:16px/1.65 var(--font); resize:none; }
 .trip-markdown { min-width:0; overflow:auto; overflow-wrap:anywhere; line-height:1.65; }
+.trip-markdown p { white-space:pre-wrap; }
 .trip-markdown :is(h1,h2,h3,h4) { margin:1.2em 0 .45em; line-height:1.25; }
 .trip-markdown :is(p,ul,ol,pre,blockquote,table) { margin:0 0 1em; }
 .trip-markdown > :first-child { margin-top:0; }

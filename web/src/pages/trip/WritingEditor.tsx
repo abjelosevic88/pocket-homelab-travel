@@ -8,7 +8,20 @@ export function Article({ body }: { body: string }) {
     // Keep links independent of the clickable journal summaries on Home.
     if ((e.target as Element).closest('a')) e.stopPropagation()
   }}>
-    <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']}>{body}</Markdown>
+    <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']}
+      components={{
+        // GFM's second autolink pass can relink escaped text. Only links
+        // parsed from the original source have a source position.
+        a: ({ node, children, ...props }) => !node?.position && /^(https?:|mailto:)/i.test(props.href ?? '')
+          ? <>{children}</> : <a {...props}>{children}</a>,
+      }}
+      remarkRehypeOptions={{ handlers: {
+        // Preserve horizontal whitespace while keeping Markdown soft breaks
+        // as spaces and emitting exactly one line break per hard break.
+        // Returning a list keeps the renderer from trimming indentation after a break.
+        text: (_, node) => [{ type: 'text', value: node.value.replace(/\n/g, ' ') }],
+        break: () => ({ type: 'element', tagName: 'br', properties: {}, children: [] }),
+      } }}>{body}</Markdown>
   </article>
 }
 
@@ -17,8 +30,6 @@ interface WritingEditorProps {
   children: React.ReactNode
   body: string
   onChange: (body: string) => void
-  markdown?: boolean
-  onMarkdownChange?: (enabled: boolean) => void
   dirty: boolean
   disabled: boolean
   saveLabel: string
@@ -28,7 +39,7 @@ interface WritingEditorProps {
   autoFocus?: boolean
 }
 
-export function WritingEditor({ title, children, body, onChange, markdown = true, onMarkdownChange,
+export function WritingEditor({ title, children, body, onChange,
   dirty, disabled, saveLabel, save, close, onDelete, autoFocus }: WritingEditorProps) {
   const formId = useId()
   const [preview, show] = useState(false)
@@ -57,20 +68,13 @@ export function WritingEditor({ title, children, body, onChange, markdown = true
     </>}>
       <form id={formId} onSubmit={submit}>
         <div className="grid" style={{ gap: 14 }}>{children}</div>
-        <div className="row">
-          <div className="tabs sub">
-            <button type="button" aria-pressed={!preview} className={!preview ? 'active' : ''} onClick={() => show(false)}>Write</button>
-            <button type="button" aria-pressed={preview} className={preview ? 'active' : ''} onClick={() => show(true)}>Preview</button>
-          </div>
-          {onMarkdownChange && <label className="row small">
-            <input type="checkbox" checked={markdown} onChange={e => onMarkdownChange(e.target.checked)} />
-            Markdown
-          </label>}
+        <div className="tabs sub">
+          <button type="button" aria-pressed={!preview} className={!preview ? 'active' : ''} onClick={() => show(false)}>Write</button>
+          <button type="button" aria-pressed={preview} className={preview ? 'active' : ''} onClick={() => show(true)}>Preview</button>
         </div>
-        {!preview ? <textarea className="note-source" aria-label={markdown ? 'Markdown' : 'Plain text'}
-          placeholder={markdown ? 'Write in Markdown…' : 'Write in plain text…'} autoFocus={autoFocus}
-          value={body} onChange={e => onChange(e.target.value)} /> :
-          markdown ? <Article body={body} /> : <div className="plain-preview">{body}</div>}
+        {preview ? <Article body={body} /> :
+          <textarea className="note-source" aria-label="Markdown" placeholder="Write in Markdown…"
+            autoFocus={autoFocus} value={body} onChange={e => onChange(e.target.value)} />}
         {error && <div role="alert" className="danger-text">{error}</div>}
       </form>
     </Modal>

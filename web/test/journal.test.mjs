@@ -1,17 +1,35 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-test('only explicitly marked journal entries render Markdown', async t => {
-  const vite = await createServer({
-    server: { middlewareMode: true, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  })
-  t.after(() => vite.close())
-  const { Journal } = await vite.ssrLoadModule('/src/pages/trip/Journal.tsx')
-  const { TripCtx } = await vite.ssrLoadModule('/src/pages/trip/ctx.ts')
+// Capture the portal boundary to exercise the real editor without a browser.
+const modalStub = 'virtual:journal-modal'
+const vite = await createServer({
+  plugins: [{
+    name: 'journal-modal-test', enforce: 'pre',
+    resolveId(id, importer) {
+      if (importer?.endsWith('/WritingEditor.tsx') && id === '../../components/ui') return modalStub
+    },
+    load(id) {
+      if (id === modalStub) return `
+        export let modal
+        export function Modal(props) { modal = props; return props.children }
+        export function Confirm() { throw Error('Unexpected confirmation') }
+      `
+    },
+  }],
+  server: { middlewareMode: true, ws: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+})
+after(() => vite.close())
+const { Journal, JournalModal } = await vite.ssrLoadModule('/src/pages/trip/Journal.tsx')
+const { TripCtx } = await vite.ssrLoadModule('/src/pages/trip/ctx.ts')
+const { journalDraft } = await vite.ssrLoadModule('/src/pages/trip/journalDraft.ts')
+const { Article } = await vite.ssrLoadModule('/src/pages/trip/WritingEditor.tsx')
+
+test('only explicitly marked journal entries render Markdown', () => {
   const body = '# Train\n\n**literal**\n<tag> & _words_'
   function render(fields, canEdit = false) {
     const journal = [fields].flat().map((entry, id) => ({ id, date: '2026-01-02', body, ...entry }))
@@ -34,4 +52,73 @@ test('only explicitly marked journal entries render Markdown', async t => {
     assert.ok(header.includes('class="card-head"') && header.includes(`aria-label="${label}"`))
     assert.doesNotMatch(content, /aria-label="Edit /)
   }
+})
+
+test('opening a draft leaves legacy data untouched and a saved draft is never converted twice', () => {
+  const body = '**literal**\r\nsecond line'
+  for (const format of [{}, { markdown: false }]) {
+    const original = Object.freeze({ id: 7, title: 'Old', mood: '😊', body, ...format })
+    const draft = journalDraft(original)
+    assert.deepEqual(draft, { ...original, markdown: true, body: '\\*\\*literal\\*\\*  \nsecond line' })
+    draft.body += '\n\n**new formatting**'
+    assert.equal(original.body, body)
+    assert.notEqual(journalDraft(original).body, draft.body)
+    assert.deepEqual(journalDraft(draft), draft)
+  }
+  assert.equal(journalDraft({ body: '' }).body, '')
+  assert.equal(journalDraft({ body: 'Café by the sea.' }).body, 'Café by the sea.')
+})
+
+// Compare the actual GFM output with React rendering literal lines. Unexpected
+// headings, links, HTML, emphasis or code blocks will fail the same check.
+const samples = {
+  blocks: '# Heading\nTitle\n===\n---\n> quote\n+ item\n- [x] done\n1. first\n2) second',
+  code: '    indented\n\tmore\n```js\n`code`\n```\n~~~\n~text~',
+  inline: '**bold** _words_ ~~gone~~ [a](url) ![img](url) [^1]\n[^1]: footnote',
+  table: '| Food | Price |\n| --- | ---: |\n| café | $5 |',
+  html: '<script>alert(1)</script>\n<!-- secret -->\n<br> &copy; &frac12; &sup2; &#32; &#x41; &amp;',
+  links: 'https://example.org/a?x=1&y=2 www.example.org alex@example.org <https://example.org>',
+  spacing: '\n  a   b  \r\n    c\td\r\n\n\n\tend  \n',
+  escapes: 'C:\\travel\\_files\\\n\\*stars\\* \\[brackets\\] \\#tag',
+  unicode: '東京 · e\u0301 · 🥾\nمرحبا بالعالم\n**Zürich**',
+}
+for (const [name, body] of Object.entries(samples)) {
+  test('legacy text renders literally after conversion: ' + name, () => {
+    const draft = journalDraft({ body, markdown: false })
+    const html = renderToStaticMarkup(h(Article, { body: draft.body }))
+    const lines = body.split(/\r\n?|\n/).map(line => renderToStaticMarkup(line || '\u00a0'))
+    assert.equal(html, '<article class="trip-markdown"><p>' + lines.join('<br/>') + '</p></article>')
+  })
+}
+
+test('new Markdown still supports formatting, explicit links and automatic links', () => {
+  const body = '**bold** [link](https://example.org) https://example.org/path\n\n- [x] done'
+  const html = renderToStaticMarkup(h(Article, { body }))
+  assert.match(html, /<strong>bold<\/strong>/)
+  assert.match(html, /href="https:\/\/example.org"/)
+  assert.match(html, /href="https:\/\/example.org\/path"/)
+  assert.match(html, /type="checkbox"/)
+})
+
+test('cancel keeps plain text, save writes the converted draft once', async t => {
+  const { api } = await vite.ssrLoadModule('/src/lib/api.ts')
+  const put = t.mock.method(api, 'put', async () => {})
+  const item = Object.freeze({ id: 9, date: '2026-01-02', title: 'Trip', body: '#1\n**stars**', mood: '', markdown: false })
+  const onClose = t.mock.fn()
+  const onSaved = t.mock.fn()
+  const open = () => renderToStaticMarkup(h(JournalModal, { item, trip: { id: 2 }, onClose, onSaved }))
+  const html = open()
+  assert.match(html, /<textarea/)
+  assert.doesNotMatch(html, /type="checkbox"/)
+  const stub = await vite.ssrLoadModule(modalStub)
+  stub.modal.onClose()
+  assert.equal(onClose.mock.callCount(), 1)
+  assert.equal(put.mock.callCount(), 0)
+  assert.equal(open(), html)
+  await stub.modal.children.props.onSubmit({ preventDefault() {} })
+  assert.equal(put.mock.callCount(), 1)
+  assert.deepEqual(put.mock.calls[0].arguments, [
+    '/api/v1/trips/2/journal/9', { ...item, markdown: true, body: '\\#1  \n\\*\\*stars\\*\\*' },
+  ])
+  assert.equal(onSaved.mock.callCount(), 1)
 })
