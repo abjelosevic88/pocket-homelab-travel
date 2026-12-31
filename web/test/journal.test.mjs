@@ -14,7 +14,7 @@ test('only explicitly marked journal entries render Markdown', async t => {
   const { TripCtx } = await vite.ssrLoadModule('/src/pages/trip/ctx.ts')
   const body = '# Train\n\n**literal**\n<tag> & _words_'
   function render(fields, canEdit = false) {
-    const journal = [{ id: 1, date: '2026-01-02', body, ...fields }]
+    const journal = [fields].flat().map((entry, id) => ({ id, date: '2026-01-02', body, ...entry }))
     return renderToStaticMarkup(h(TripCtx.Provider, { value: { canEdit, trip: {}, ov: { journal } } }, h(Journal)))
   }
   for (const fields of [{}, { markdown: false }]) {
@@ -26,6 +26,12 @@ test('only explicitly marked journal entries render Markdown', async t => {
   assert.match(html, /<h1>Train<\/h1>/)
   assert.match(html, /<strong>literal<\/strong>/)
   assert.doesNotMatch(html, /<tag>|aria-label="Edit /)
-  const editable = render({ title: 'Morning', user_name: 'Alex' }, true)
-  assert.match(editable, /aria-label="Edit Morning by Alex"/)
+  const editable = render([{ title: 'Morning', user_name: 'Alex' }, { title: 'Evening', user_name: 'Sam' }], true)
+  const cards = editable.split('<section class="card ').slice(1)
+  assert.equal(cards.length, 2)
+  for (const [i, label] of ['Edit Morning by Alex', 'Edit Evening by Sam'].entries()) {
+    const [header, content] = cards[i].split('class="card-body')
+    assert.ok(header.includes('class="card-head"') && header.includes(`aria-label="${label}"`))
+    assert.doesNotMatch(content, /aria-label="Edit /)
+  }
 })

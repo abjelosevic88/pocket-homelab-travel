@@ -297,8 +297,11 @@ a.stat:hover { border-color: var(--border-strong); box-shadow: var(--shadow); te
 .journal-summary { border-left: 3px solid var(--accent-soft); padding: 4px 0 4px 14px; margin-bottom: 18px; }
 .journal-summary:last-child { margin-bottom: 4px; }
 .journal-detail { overflow-wrap: anywhere; }
-.journal-detail + .journal-detail { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 18px; }
-.journal-detail .j-head .btn { margin-left: auto; }
+.journal-day > h2 { font-size: 15px; }
+.journal-detail:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.journal-detail + .journal-detail { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.journal-detail .card-head { flex-wrap: nowrap; }
+.journal-detail .card-head > .row { flex: none; }
 .journal-entry .j-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .journal-entry .j-body { white-space: pre-wrap; margin-top: 6px; line-height: 1.6; }
 .activity li { list-style: none; display: flex; gap: 8px; font-size: 12.5px; padding: 4px 0; }
@@ -489,7 +492,7 @@ html, body { overflow-x: hidden; }
   grid-template-rows:auto auto minmax(6rem,1fr);
 }
 .note-editor .plain-preview { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; line-height:1.6; }
-.journal-entry > .trip-markdown { margin-top:6px; }
+.journal-detail .j-body { margin-top: 0; }
 .note-editor .modal-foot { flex-wrap:wrap; }
 textarea.note-source { height:100%; font:16px/1.65 var(--font); resize:none; }
 .trip-markdown { min-width:0; overflow:auto; overflow-wrap:anywhere; line-height:1.65; }

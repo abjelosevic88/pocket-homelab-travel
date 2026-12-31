@@ -21,22 +21,20 @@ export function Journal() {
     <div>
       <div className="toolbar"><span className="muted">A few lines a day beats a blank page later. Entries from everyone on the trip, in order.</span><span className="spacer" />{canEdit && <button type="button" className="btn primary sm" onClick={() => edit('journal', null, { date: inRange ? today : trip.end_date || today })}><Icon name="plus" size={14} />Entry</button>}</div>
       {dates.length === 0 ? <Empty icon="book" title="No entries yet">{canEdit && 'Write the first one — what you saw, ate, the thing that went wrong.'}</Empty> : dates.map(d => (
-        <Card key={d} className="mb" title={<span>{weekday(d, true)}, {fmtDate(d)}{trip.start_date && d >= trip.start_date && <span className="muted small"> · day {dateRange(trip.start_date, d).length}</span>}</span>}>
+        <section key={d} className="journal-day mb">
+          <h2 className="mb-sm">{weekday(d, true)}, {fmtDate(d)}{trip.start_date && d >= trip.start_date && <span className="muted small"> · day {dateRange(trip.start_date, d).length}</span>}</h2>
           {byDate.get(d)!.map(j => (
-            <div key={j.id} className="journal-entry journal-detail">
-              <div className="j-head">
-                {j.mood && <span style={{ fontSize: 18 }}>{j.mood}</span>}
-                {j.title && <b>{j.title}</b>}
-                <span className="muted small">{j.user_name}</span>
-                {canEdit && <button type="button" className="btn sm" onClick={() => edit('journal', j)}
-                  aria-label={`Edit ${j.title || 'journal entry'} by ${j.user_name}`}>
-                  <Icon name="edit" size={14} />Edit
-                </button>}
-              </div>
+            <Card key={j.id} className="journal-entry journal-detail"
+              title={<>{j.mood && <span>{j.mood}</span>}<span>{j.title || j.user_name}</span></>}
+              sub={j.title && j.user_name}
+              actions={canEdit && <button type="button" className="btn sm" onClick={() => edit('journal', j)}
+                aria-label={`Edit ${j.title || 'journal entry'} by ${j.user_name}`}>
+                <Icon name="edit" size={14} />Edit
+              </button>}>
               {j.markdown ? <Article body={j.body} /> : <div className="j-body">{j.body}</div>}
-            </div>
+            </Card>
           ))}
-        </Card>
+        </section>
       ))}
     </div>
   )
