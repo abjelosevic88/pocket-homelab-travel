@@ -17,7 +17,7 @@ export function Journal() {
   for (const j of ov.journal) byDate.set(j.date, [...(byDate.get(j.date) || []), j])
   const dates = Array.from(byDate.keys()).sort()
   return (
-    <div className="wrap-sm">
+    <div>
       <div className="toolbar"><span className="muted">A few lines a day beats a blank page later. Entries from everyone on the trip, in order.</span><span className="spacer" />{canEdit && <button type="button" className="btn primary sm" onClick={() => edit('journal', null, { date: inRange ? today : trip.end_date || today })}><Icon name="plus" size={14} />Entry</button>}</div>
       {dates.length === 0 ? <Empty icon="book" title="No entries yet">{canEdit && 'Write the first one — what you saw, ate, the thing that went wrong.'}</Empty> : dates.map(d => (
         <Card key={d} className="mb" title={<span>{weekday(d, true)}, {fmtDate(d)}{trip.start_date && d >= trip.start_date && <span className="muted small"> · day {dateRange(trip.start_date, d).length}</span>}</span>}>
