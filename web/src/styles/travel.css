@@ -294,8 +294,11 @@ a.stat:hover { border-color: var(--border-strong); box-shadow: var(--shadow); te
 @media (hover: none) { .checklist-item .x { opacity: .7; } }
 
 /* journal */
-.journal-entry { border-left: 3px solid var(--accent-soft); padding: 4px 0 4px 14px; margin-bottom: 18px; }
-.journal-entry:last-child { margin-bottom: 4px; }
+.journal-summary { border-left: 3px solid var(--accent-soft); padding: 4px 0 4px 14px; margin-bottom: 18px; }
+.journal-summary:last-child { margin-bottom: 4px; }
+.journal-detail { overflow-wrap: anywhere; }
+.journal-detail + .journal-detail { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 18px; }
+.journal-detail .j-head .btn { margin-left: auto; }
 .journal-entry .j-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .journal-entry .j-body { white-space: pre-wrap; margin-top: 6px; line-height: 1.6; }
 .activity li { list-style: none; display: flex; gap: 8px; font-size: 12.5px; padding: 4px 0; }

@@ -5,7 +5,7 @@ import { Confirm, Modal } from '../../components/ui'
 
 export function Article({ body }: { body: string }) {
   return <article className="trip-markdown" onClick={e => {
-    // Journal cards open the editor on click. Links should only navigate.
+    // Keep links independent of the clickable journal summaries on Home.
     if ((e.target as Element).closest('a')) e.stopPropagation()
   }}>
     <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']}>{body}</Markdown>

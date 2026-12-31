@@ -13,9 +13,9 @@ test('only explicitly marked journal entries render Markdown', async t => {
   const { Journal } = await vite.ssrLoadModule('/src/pages/trip/Journal.tsx')
   const { TripCtx } = await vite.ssrLoadModule('/src/pages/trip/ctx.ts')
   const body = '# Train\n\n**literal**\n<tag> & _words_'
-  function render(fields) {
+  function render(fields, canEdit = false) {
     const journal = [{ id: 1, date: '2026-01-02', body, ...fields }]
-    return renderToStaticMarkup(h(TripCtx.Provider, { value: { trip: {}, ov: { journal } } }, h(Journal)))
+    return renderToStaticMarkup(h(TripCtx.Provider, { value: { canEdit, trip: {}, ov: { journal } } }, h(Journal)))
   }
   for (const fields of [{}, { markdown: false }]) {
     const html = render(fields)
@@ -25,5 +25,7 @@ test('only explicitly marked journal entries render Markdown', async t => {
   const html = render({ markdown: true })
   assert.match(html, /<h1>Train<\/h1>/)
   assert.match(html, /<strong>literal<\/strong>/)
-  assert.doesNotMatch(html, /<tag>/)
+  assert.doesNotMatch(html, /<tag>|aria-label="Edit /)
+  const editable = render({ title: 'Morning', user_name: 'Alex' }, true)
+  assert.match(editable, /aria-label="Edit Morning by Alex"/)
 })

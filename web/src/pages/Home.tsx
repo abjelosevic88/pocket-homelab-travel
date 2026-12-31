@@ -109,7 +109,7 @@ export default function Home() {
         </div>
         <Card title="From the journal">
           {journal.length === 0 ? <p className="muted">Entries you write during a trip show up here. A few lines a day beats a blank page later.</p> : journal.map(j => (
-            <div key={j.id} className="journal-entry" onClick={() => navigate(`/trips/${j.trip_id}/journal`)} style={{ cursor: 'pointer' }}>
+            <div key={j.id} className="journal-entry journal-summary" onClick={() => navigate(`/trips/${j.trip_id}/journal`)} style={{ cursor: 'pointer' }}>
               <div className="j-head">{j.mood && <span style={{ fontSize: 16 }}>{j.mood}</span>}<b>{j.title || fmtDate(j.date)}</b><span className="muted small">{j.trip_name} · {fmtDate(j.date, false)}</span></div>
               <div className="j-body small" style={{ whiteSpace: 'normal', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>{j.markdown ? <Article body={j.body} /> : j.body}</div>
             </div>
