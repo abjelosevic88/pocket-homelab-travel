@@ -1,28 +1,18 @@
-import { useId, useState } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { lazy, Suspense, useId, useState } from 'react'
 import { Confirm, Modal, useToast } from '../../components/ui'
 
-export function Article({ body }: { body: string }) {
-  return <article className="trip-markdown" onClick={e => {
-    // Keep links independent of the clickable journal summaries on Home.
-    if ((e.target as Element).closest('a')) e.stopPropagation()
-  }}>
-    <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']}
-      components={{
-        // GFM's second autolink pass can relink escaped text. Only links
-        // parsed from the original source have a source position.
-        a: ({ node, children, ...props }) => !node?.position && /^(https?:|mailto:)/i.test(props.href ?? '')
-          ? <>{children}</> : <a {...props}>{children}</a>,
-      }}
-      remarkRehypeOptions={{ handlers: {
-        // Preserve horizontal whitespace while keeping Markdown soft breaks
-        // as spaces and emitting exactly one line break per hard break.
-        // Returning a list keeps the renderer from trimming indentation after a break.
-        text: (_, node) => [{ type: 'text', value: node.value.replace(/\n/g, ' ') }],
-        break: () => ({ type: 'element', tagName: 'br', properties: {}, children: [] }),
-      } }}>{body}</Markdown>
-  </article>
+// Keep an unsaved editor mounted if a chunk fetch fails after a deployment.
+const MarkdownArticle = lazy(() => import('./MarkdownArticle').catch(() => ({
+  default: ({ body }: { body: string }) => <div className="trip-markdown">
+    <p className="muted">Markdown unavailable. Showing source.</p>
+    <p>{body}</p>
+  </div>,
+})))
+
+export function Article({ body, preview }: { body: string; preview?: boolean }) {
+  return <Suspense fallback={<span className="muted" role="status">Loading Markdown…</span>}>
+    <MarkdownArticle body={body} preview={preview} />
+  </Suspense>
 }
 
 interface WritingEditorProps {
@@ -79,7 +69,7 @@ export function WritingEditor({ title, children, body, onChange,
           <button type="button" aria-pressed={!preview} className={!preview ? 'active' : ''} onClick={() => show(false)}>Write</button>
           <button type="button" aria-pressed={preview} className={preview ? 'active' : ''} onClick={() => show(true)}>Preview</button>
         </div>
-        {preview ? <Article body={body} /> :
+        {preview ? <Article body={body} preview /> :
           <textarea className="note-source" aria-label="Markdown" placeholder="Write in Markdown…"
             autoFocus={autoFocus} value={body} onChange={e => onChange(e.target.value)} />}
         {error && <div role="alert" className="danger-text">{error}</div>}

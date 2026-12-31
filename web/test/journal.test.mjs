@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { createElement as h } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
 // Capture the portal boundary to exercise the real editor without a browser.
@@ -29,24 +29,27 @@ after(() => vite.close())
 const { Journal, JournalModal } = await vite.ssrLoadModule('/src/pages/trip/Journal.tsx')
 const { TripCtx } = await vite.ssrLoadModule('/src/pages/trip/ctx.ts')
 const { journalDraft } = await vite.ssrLoadModule('/src/pages/trip/journalDraft.ts')
-const { Article, WritingEditor } = await vite.ssrLoadModule('/src/pages/trip/WritingEditor.tsx')
+const { default: Article } = await vite.ssrLoadModule('/src/pages/trip/MarkdownArticle.tsx')
+const { WritingEditor } = await vite.ssrLoadModule('/src/pages/trip/WritingEditor.tsx')
 
-test('only explicitly marked journal entries render Markdown', () => {
+test('only explicitly marked journal entries render Markdown', async () => {
   const body = '# Train\n\n**literal**\n<tag> & _words_'
-  function render(fields, canEdit = false) {
+  async function render(fields, canEdit = false) {
     const journal = [fields].flat().map((entry, id) => ({ id, date: '2026-01-02', body, ...entry }))
-    return renderToStaticMarkup(h(TripCtx.Provider, { value: { canEdit, trip: {}, ov: { journal } } }, h(Journal)))
+    const stream = await renderToReadableStream(h(TripCtx.Provider, { value: { canEdit, trip: {}, ov: { journal } } }, h(Journal)))
+    await stream.allReady
+    return new Response(stream).text()
   }
   for (const fields of [{}, { markdown: false }]) {
-    const html = render(fields)
+    const html = await render(fields)
     assert.ok(html.includes('<div class="j-body"># Train\n\n**literal**\n&lt;tag&gt; &amp; _words_</div>'))
     assert.doesNotMatch(html, /<strong>|<h1>/)
   }
-  const html = render({ markdown: true })
+  const html = await render({ markdown: true })
   assert.match(html, /<h1>Train<\/h1>/)
   assert.match(html, /<strong>literal<\/strong>/)
   assert.doesNotMatch(html, /<tag>|aria-label="Edit /)
-  const editable = render([{ title: 'Morning', user_name: 'Alex' }, { title: 'Evening', user_name: 'Sam' }], true)
+  const editable = await render([{ title: 'Morning', user_name: 'Alex' }, { title: 'Evening', user_name: 'Sam' }], true)
   const cards = editable.split('<section class="card ').slice(1)
   assert.equal(cards.length, 2)
   for (const [i, label] of ['Edit Morning by Alex', 'Edit Evening by Sam'].entries()) {
@@ -157,4 +160,11 @@ test('only the editor for an existing editable note offers Delete', async () => 
       assert.equal(footer.includes('>Delete</button>'), canEdit && id !== 0)
     }
   }
+})
+
+test('preview links open separately without changing read mode', () => {
+  const body = '[Map](https://example.org/map) https://example.org/trail'
+  const preview = renderToStaticMarkup(h(Article, { body, preview: true }))
+  assert.equal(preview.match(/target="_blank" rel="noopener noreferrer"/g)?.length, 2)
+  assert.doesNotMatch(renderToStaticMarkup(h(Article, { body })), /target="_blank"/)
 })
