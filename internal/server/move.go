@@ -33,14 +33,11 @@ func (s *Server) handleExportAll(w http.ResponseWriter, r *http.Request) {
 	for i := range trips {
 		t := trips[i]
 		t.Role = ""
-		ex := TripExport{Format: "pocket-travel-trip", Version: Version, ExportedAt: out.ExportedAt, Trip: &t}
-		ex.Places, _ = s.store.ListPlaces(ctx, t.ID)
-		ex.Lodging, _ = s.store.ListLodging(ctx, t.ID)
-		ex.Transport, _ = s.store.ListTransport(ctx, t.ID)
-		ex.Expenses, _ = s.store.ListExpenses(ctx, t.ID)
-		ex.Notes, _ = s.store.ListNotes(ctx, t.ID)
-		ex.Checklists, _ = s.store.ListChecklists(ctx, t.ID)
-		ex.Journal, _ = s.store.ListJournal(ctx, t.ID)
+		ex, err := s.tripExport(ctx, &t, out.ExportedAt)
+		if err != nil {
+			s.fail(w, err, "export trip")
+			return
+		}
 		out.Trips = append(out.Trips, ex)
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

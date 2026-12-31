@@ -52,6 +52,8 @@ func TestMoveLinkScopes(t *testing.T) {
 func TestMoveTravelAddsOnce(t *testing.T) {
 	h := newIsoHarness(t)
 	lisbon := h.create(h.ownerTok, "/api/v1/trips", map[string]any{"name": "Owner Lisbon", "start_date": "2026-05-01", "end_date": "2026-05-05", "currency": "EUR"})
+	h.create(h.ownerTok, "/api/v1/trips/"+itoa(lisbon)+"/notes", map[string]string{"title": "Route", "body": "**Tram**"})
+	h.create(h.ownerTok, "/api/v1/trips/"+itoa(lisbon)+"/notes", map[string]string{"title": "Tickets"})
 	h.create(h.ownerTok, "/api/v1/trips/"+itoa(lisbon)+"/places", map[string]any{"name": "Belém Tower"})
 	h.create(h.ownerTok, "/api/v1/trips/"+itoa(lisbon)+"/expenses", map[string]any{"name": "Pastéis", "amount": 650, "currency": "EUR", "category": "food", "kind": "actual"})
 	h.create(h.ownerTok, "/api/v1/trips/"+itoa(lisbon)+"/checklists", map[string]any{"name": "Pack", "items": []string{"Sunscreen"}})
@@ -96,6 +98,10 @@ func TestMoveTravelAddsOnce(t *testing.T) {
 	}
 	for _, tr := range got {
 		if tr.Name == "Owner Lisbon" {
+			notes, err := h.st.ListNotes(t.Context(), tr.ID)
+			if err != nil || len(notes) != 2 || notes[0].Title != "Tickets" || notes[1].Body != "**Tram**" {
+				t.Fatalf("notes: %v, %v", notes, err)
+			}
 			if p, _ := h.st.ListPlaces(t.Context(), tr.ID); len(p) != 1 {
 				t.Fatalf("places: %v", p)
 			}

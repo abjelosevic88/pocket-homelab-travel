@@ -37,7 +37,7 @@ export function Notes() {
   async function deleteNote() {
     if (!canEdit || !draft?.id) return
     try {
-      await api.del(base + '/' + draft.id)
+      await api.del(base + '/' + draft.id + '?revision=' + draft.revision)
       patch({ notes: notes.filter(n => n.id !== draft.id) })
       setDeleting(false)
       edit(undefined)

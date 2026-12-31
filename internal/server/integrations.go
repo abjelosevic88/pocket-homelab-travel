@@ -1253,17 +1253,41 @@ type TripExport struct {
 	Journal    []store.JournalEntry `json:"journal"`
 }
 
+// Both export formats must fail if any part of the trip could not be read.
+func (s *Server) tripExport(ctx context.Context, t *store.Trip, exportedAt string) (TripExport, error) {
+	ex := TripExport{Format: "pocket-travel-trip", Version: Version, ExportedAt: exportedAt, Trip: t}
+	var err error
+	if ex.Places, err = s.store.ListPlaces(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Lodging, err = s.store.ListLodging(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Transport, err = s.store.ListTransport(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Expenses, err = s.store.ListExpenses(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Notes, err = s.store.ListNotes(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Checklists, err = s.store.ListChecklists(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Journal, err = s.store.ListJournal(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	return ex, nil
+}
+
 func (s *Server) handleExportJSON(w http.ResponseWriter, r *http.Request) {
 	t := tripFrom(r.Context()).trip
-	ctx := r.Context()
-	ex := TripExport{Format: "pocket-travel-trip", Version: Version, ExportedAt: store.Now(), Trip: t}
-	ex.Places, _ = s.store.ListPlaces(ctx, t.ID)
-	ex.Lodging, _ = s.store.ListLodging(ctx, t.ID)
-	ex.Transport, _ = s.store.ListTransport(ctx, t.ID)
-	ex.Expenses, _ = s.store.ListExpenses(ctx, t.ID)
-	ex.Notes, _ = s.store.ListNotes(ctx, t.ID)
-	ex.Checklists, _ = s.store.ListChecklists(ctx, t.ID)
-	ex.Journal, _ = s.store.ListJournal(ctx, t.ID)
+	ex, err := s.tripExport(r.Context(), t, store.Now())
+	if err != nil {
+		s.fail(w, err, "export trip")
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+safeName(t.Name)+`.json"`)
 	enc := json.NewEncoder(w)
@@ -1303,7 +1327,7 @@ func (s *Server) importTrip(ctx context.Context, u *store.User, ex TripExport, k
 	if !store.ValidStatus(t.Status) {
 		t.Status = store.StatusPlanning
 	}
-	if err := s.store.CreateTrip(ctx, &t); err != nil {
+	if err := s.store.CreateTripWithNotes(ctx, &t, ex.Notes); err != nil {
 		return nil, err
 	}
 	for _, p := range ex.Places {
@@ -1324,11 +1348,6 @@ func (s *Server) importTrip(ctx context.Context, u *store.User, ex TripExport, k
 			e.LinkKind, e.LinkID, e.Source = "", 0, "manual"
 		}
 		_ = s.store.CreateExpense(ctx, &e)
-	}
-	for i := len(ex.Notes) - 1; i >= 0; i-- {
-		if err := s.store.CreateNote(ctx, t.ID, &ex.Notes[i]); err != nil {
-			return nil, err
-		}
 	}
 	for _, c := range ex.Checklists {
 		nc := store.Checklist{TripID: t.ID, Name: c.Name, Kind: c.Kind, Tags: cleanTags(c.Tags)}

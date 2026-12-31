@@ -432,7 +432,12 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 		return t.AddDate(0, 0, shift).Format("2006-01-02") + d[10:]
 	}
 	nt.StartDate, nt.EndDate = shiftDate(src.StartDate), shiftDate(src.EndDate)
-	if err := s.store.CreateTrip(ctx, &nt); err != nil {
+	notes, err := s.store.ListNotes(ctx, src.ID)
+	if err != nil {
+		s.fail(w, err, "read notes for duplicate")
+		return
+	}
+	if err := s.store.CreateTripWithNotes(ctx, &nt, notes); err != nil {
 		s.fail(w, err, "create trip")
 		return
 	}
@@ -465,10 +470,6 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 		e.ID, e.TripID, e.ExternalID, e.LinkKind, e.LinkID = 0, nt.ID, "", "", 0
 		e.Date = shiftDate(e.Date)
 		_ = s.store.CreateExpense(ctx, &e)
-	}
-	notes, _ := s.store.ListNotes(ctx, src.ID)
-	for i := len(notes) - 1; i >= 0; i-- {
-		_ = s.store.CreateNote(ctx, nt.ID, &notes[i])
 	}
 	lists, _ := s.store.ListChecklists(ctx, src.ID)
 	for _, c := range lists {
