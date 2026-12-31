@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Confirm, Modal } from '../../components/ui'
+import { Confirm, Modal, useToast } from '../../components/ui'
 
 export function Article({ body }: { body: string }) {
   return <article className="trip-markdown" onClick={e => {
@@ -41,6 +41,7 @@ interface WritingEditorProps {
 
 export function WritingEditor({ title, children, body, onChange,
   dirty, disabled, saveLabel, save, close, onDelete, autoFocus }: WritingEditorProps) {
+  const { toast } = useToast()
   const formId = useId()
   const [preview, show] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -55,7 +56,13 @@ export function WritingEditor({ title, children, body, onChange,
     e.preventDefault()
     if (disabled || busy) return
     setBusy(true)
-    try { await save() } catch (e) { fail((e as Error).message); setBusy(false) }
+    try {
+      await save()
+      toast('Saved')
+    } catch (e) {
+      fail((e as Error).message)
+      setBusy(false)
+    }
   }
   return <>
     <Modal title={title} size="lg" className="note-editor" onClose={cancel} footer={<>

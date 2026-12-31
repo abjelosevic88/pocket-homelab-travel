@@ -57,7 +57,6 @@ export function JournalModal({ trip, item, defaults = {}, onClose, onSaved }: { 
   async function save() {
     if (item) await api.put(`${base}/${item.id}`, f)
     else await api.post(base, f)
-    toast('Saved')
     onSaved()
   }
   const remove = async () => { try { await api.del(`${base}/${item!.id}`); onSaved() } catch (e) { toast((e as Error).message, 'err') } }

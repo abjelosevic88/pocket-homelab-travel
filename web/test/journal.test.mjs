@@ -14,6 +14,8 @@ const vite = await createServer({
     },
     load(id) {
       if (id === modalStub) return `
+        export const messages = []
+        export function useToast() { return { toast: message => messages.push(message) } }
         export let modal
         export function Modal(props) { modal = props; return props.children }
         export function Confirm() { throw Error('Unexpected confirmation') }
@@ -27,7 +29,7 @@ after(() => vite.close())
 const { Journal, JournalModal } = await vite.ssrLoadModule('/src/pages/trip/Journal.tsx')
 const { TripCtx } = await vite.ssrLoadModule('/src/pages/trip/ctx.ts')
 const { journalDraft } = await vite.ssrLoadModule('/src/pages/trip/journalDraft.ts')
-const { Article } = await vite.ssrLoadModule('/src/pages/trip/WritingEditor.tsx')
+const { Article, WritingEditor } = await vite.ssrLoadModule('/src/pages/trip/WritingEditor.tsx')
 
 test('only explicitly marked journal entries render Markdown', () => {
   const body = '# Train\n\n**literal**\n<tag> & _words_'
@@ -111,9 +113,11 @@ test('cancel keeps plain text, save writes the converted draft once', async t =>
   assert.match(html, /<textarea/)
   assert.doesNotMatch(html, /type="checkbox"/)
   const stub = await vite.ssrLoadModule(modalStub)
+  stub.messages.length = 0
   stub.modal.onClose()
   assert.equal(onClose.mock.callCount(), 1)
   assert.equal(put.mock.callCount(), 0)
+  assert.deepEqual(stub.messages, [])
   assert.equal(open(), html)
   await stub.modal.children.props.onSubmit({ preventDefault() {} })
   assert.equal(put.mock.callCount(), 1)
@@ -121,4 +125,20 @@ test('cancel keeps plain text, save writes the converted draft once', async t =>
     '/api/v1/trips/2/journal/9', { ...item, markdown: true, body: '\\#1  \n\\*\\*stars\\*\\*' },
   ])
   assert.equal(onSaved.mock.callCount(), 1)
+  assert.deepEqual(stub.messages, ['Saved'])
+})
+
+test('the shared editor confirms a note only after a successful save', async () => {
+  const stub = await vite.ssrLoadModule(modalStub)
+  stub.messages.length = 0
+  const submit = save => {
+    renderToStaticMarkup(h(WritingEditor, { title: 'Edit note', body: 'Draft', saveLabel: 'Save note', save }))
+    return stub.modal.children.props.onSubmit({ preventDefault() {} })
+  }
+  await submit(async () => { throw Error('Conflict') })
+  assert.deepEqual(stub.messages, [])
+  const pending = submit(async () => {})
+  assert.deepEqual(stub.messages, [])
+  await pending
+  assert.deepEqual(stub.messages, ['Saved'])
 })
