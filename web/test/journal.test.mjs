@@ -142,3 +142,19 @@ test('the shared editor confirms a note only after a successful save', async () 
   await pending
   assert.deepEqual(stub.messages, ['Saved'])
 })
+
+test('only the editor for an existing editable note offers Delete', async () => {
+  const { Notes, NoteEditor } = await vite.ssrLoadModule('/src/pages/trip/Notes.tsx')
+  const stub = await vite.ssrLoadModule(modalStub)
+  const note = { id: 5, title: 'Packing', body: 'Boots', revision: 1 }
+  for (const canEdit of [true, false]) {
+    const value = { canEdit, trip: { id: 1 }, ov: { notes: [note] } }
+    const page = renderToStaticMarkup(h(TripCtx.Provider, { value }, h(Notes)))
+    assert.doesNotMatch(page, /Delete/)
+    for (const id of [0, note.id]) {
+      renderToStaticMarkup(h(NoteEditor, { initial: { ...note, id }, canSave: canEdit, onDelete() {} }))
+      const footer = renderToStaticMarkup(stub.modal.footer)
+      assert.equal(footer.includes('>Delete</button>'), canEdit && id !== 0)
+    }
+  }
+})

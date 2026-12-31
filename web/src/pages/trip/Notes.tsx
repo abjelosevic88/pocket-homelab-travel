@@ -26,7 +26,7 @@ export function Notes() {
   const [selected, select] = useState<number>()
   const note = notes.find(n => n.id === selected) ?? notes[0]
   const [draft, edit] = useState<TripNote>()
-  const [deleting, remove] = useState<TripNote>()
+  const [deleting, setDeleting] = useState(false)
   const base = V1 + '/trips/' + trip.id + '/notes'
 
   const { move, announcement, saving } = useReorder(base, notes, notes, ordered => {
@@ -35,11 +35,12 @@ export function Notes() {
   }, n => n.title)
 
   async function deleteNote() {
-    if (!deleting) return
+    if (!canEdit || !draft?.id) return
     try {
-      await api.del(base + '/' + deleting.id)
-      patch({ notes: notes.filter(n => n.id !== deleting.id) })
-      remove(undefined)
+      await api.del(base + '/' + draft.id)
+      patch({ notes: notes.filter(n => n.id !== draft.id) })
+      setDeleting(false)
+      edit(undefined)
     } catch (e) { toast((e as Error).message, 'err') }
   }
 
@@ -66,20 +67,20 @@ export function Notes() {
               move={move?.(index)} select={() => select(n.id)} />
           ))}
         </nav>
-        <Card title={note.title} actions={canEdit && <>
+        <Card title={note.title} actions={canEdit &&
           <button type="button" disabled={saving} className="btn sm" onClick={() => edit(note)}><Icon name="edit" size={14} />Edit</button>
-          <button type="button" disabled={saving} className="icon-btn danger-text" aria-label="Delete note" title="Delete note" onClick={() => remove(note)}><Icon name="trash" size={15} /></button>
-        </>}>
+        }>
           <Article body={note.body} />
         </Card>
       </div>}
-    {draft && <NoteEditor initial={draft} base={base} canSave={canEdit} onSaved={saved} close={() => edit(undefined)} />}
-    {deleting && <Confirm title="Delete note?" message={deleting.title} confirmLabel="Delete" onCancel={() => remove(undefined)} onConfirm={deleteNote} />}
+    {draft && <NoteEditor initial={draft} base={base} canSave={canEdit} onSaved={saved}
+      onDelete={() => setDeleting(true)} close={() => edit(undefined)} />}
+    {deleting && draft && <Confirm title="Delete note?" message={draft.title} confirmLabel="Delete" onCancel={() => setDeleting(false)} onConfirm={deleteNote} />}
   </>
 }
 
-function NoteEditor({ initial, base, canSave, onSaved, close }: {
-  initial: TripNote; base: string; canSave: boolean; onSaved: (n: TripNote) => void; close: () => void
+export function NoteEditor({ initial, base, canSave, onSaved, onDelete, close }: {
+  initial: TripNote; base: string; canSave: boolean; onSaved: (n: TripNote) => void; onDelete: () => void; close: () => void
 }) {
   const [title, setTitle] = useState(initial.title)
   const [body, setBody] = useState(initial.body)
@@ -89,7 +90,7 @@ function NoteEditor({ initial, base, canSave, onSaved, close }: {
   }
   return <WritingEditor title={initial.id ? 'Edit note' : 'New note'} body={body} onChange={setBody}
     dirty={title !== initial.title || body !== initial.body} disabled={!canSave || !title.trim()}
-    saveLabel="Save note" save={save} close={close}>
+    saveLabel="Save note" save={save} close={close} onDelete={canSave && initial.id ? onDelete : undefined}>
     <Field label="Title"><input required autoComplete="off" autoFocus value={title} onChange={e => setTitle(e.target.value)} /></Field>
   </WritingEditor>
 }
