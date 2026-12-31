@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Card, Confirm, Empty, Field, Modal, useToast } from '../../components/ui'
@@ -88,6 +88,7 @@ export function Notes() {
 function NoteEditor({ initial, base, canSave, onSaved, close }: {
   initial: TripNote; base: string; canSave: boolean; onSaved: (n: TripNote) => void; close: () => void
 }) {
+  const formId = useId()
   const [title, setTitle] = useState(initial.title)
   const [body, setBody] = useState(initial.body)
   const [preview, show] = useState(false)
@@ -109,8 +110,11 @@ function NoteEditor({ initial, base, canSave, onSaved, close }: {
     } catch (e) { fail((e as Error).message); setBusy(false) }
   }
   return <>
-    <Modal title={initial.id ? 'Edit note' : 'New note'} size="lg" onClose={cancel}>
-      <form className="grid" style={{ gap: 14 }} onSubmit={save}>
+    <Modal title={initial.id ? 'Edit note' : 'New note'} size="lg" className="note-editor" onClose={cancel} footer={<>
+      <button type="button" className="btn" onClick={cancel}>Cancel</button>
+      <button type="submit" form={formId} className="btn primary" disabled={!canSave || busy || !title.trim()}>Save note</button>
+    </>}>
+      <form id={formId} onSubmit={save}>
         <Field label="Title"><input required autoComplete="off" autoFocus value={title} onChange={e => setTitle(e.target.value)} /></Field>
         <div className="tabs sub">
           <button type="button" aria-pressed={!preview} className={!preview ? 'active' : ''} onClick={() => show(false)}>Write</button>
@@ -119,10 +123,6 @@ function NoteEditor({ initial, base, canSave, onSaved, close }: {
         {preview ? <Article body={body} /> :
           <textarea className="note-source" aria-label="Markdown" placeholder="Write in Markdown…" rows={14} value={body} onChange={e => setBody(e.target.value)} />}
         {error && <div role="alert" className="danger-text">{error}</div>}
-        <div className="form-actions">
-          <button type="button" className="btn" onClick={cancel}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!canSave || busy || !title.trim()}>Save note</button>
-        </div>
       </form>
     </Modal>
     {discard && <Confirm title="Discard changes?" message="Your edits will be lost." confirmLabel="Discard" onConfirm={close} onCancel={() => confirm(false)} />}

@@ -477,7 +477,15 @@ html, body { overflow-x: hidden; }
   content:""; position:absolute; inset:9px auto 9px 0; width:3px; border-radius:3px; background:currentColor;
 }
 .trip-notes .card-head h2 { font-size:20px; }
-textarea.note-source { font:16px/1.65 var(--font); resize:vertical; }
+.modal.note-editor { height:680px; max-height:calc(100dvh - 48px); }
+@media (max-width:767px) { .modal.note-editor { max-height:92dvh; } }
+.note-editor .modal-head, .note-editor .modal-foot { flex:none; }
+.note-editor .modal-body { flex:1; min-height:0; }
+.note-editor form {
+  display:grid; height:100%; gap:14px; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(6rem,1fr);
+}
+textarea.note-source { height:100%; font:16px/1.65 var(--font); resize:none; }
 .trip-markdown { min-width:0; overflow:auto; overflow-wrap:anywhere; line-height:1.65; }
 .trip-markdown :is(h1,h2,h3,h4) { margin:1.2em 0 .45em; line-height:1.25; }
 .trip-markdown :is(p,ul,ol,pre,blockquote,table) { margin:0 0 1em; }

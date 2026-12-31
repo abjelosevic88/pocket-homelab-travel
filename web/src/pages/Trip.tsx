@@ -7,6 +7,7 @@ import { daysBetween, fmtRange, plural, todayISO } from '../lib/format'
 import { Loading, Segmented, Tabs, useToast } from '../components/ui'
 import { Icon } from '../components/icons'
 import { TRIP_TABS } from '../components/CommandPalette'
+import { lastNotesView, rememberNotesView } from '../lib/notesView'
 import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
 import { WorldClocks } from './trip/WorldClocks'
@@ -30,7 +31,10 @@ export default function TripPage() {
   const { id, tab = 'overview' } = useParams()
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { reloadTrips } = useApp()
+  const { reloadTrips, user } = useApp()
+  useEffect(() => {
+    if (tab === 'journal' || tab === 'notes') rememberNotesView(user?.id, tab)
+  }, [tab, user?.id])
   const [params, setParams] = useSearchParams()
   const [ov, setOv] = useState<Overview | null>(null)
   const [err, setErr] = useState('')
@@ -111,7 +115,8 @@ export default function TripPage() {
           </div>
         </div>
       </div>
-      <div className="trip-tabs"><Tabs tabs={TABS} value={tab === 'journal' ? 'notes' : tab} onChange={go} /></div>
+      <div className="trip-tabs"><Tabs tabs={TABS} value={tab === 'journal' ? 'notes' : tab}
+        onChange={next => go(next === 'notes' ? lastNotesView(user?.id) : next)} /></div>
       <div className="mt">
         {tab === 'overview' && <OverviewTab />}
         {tab === 'itinerary' && <Itinerary />}
