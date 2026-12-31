@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: true }
       - name: Build web UI
-        run: cd web && npm ci --no-audit --no-fund && npm run build
+        run: cd web && npm ci --no-audit --no-fund && npm test && npm run build
       - name: Vet & test
         run: |
           test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)

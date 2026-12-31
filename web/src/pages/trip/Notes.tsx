@@ -1,19 +1,12 @@
-import { useId, useState } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import { Card, Confirm, Empty, Field, Modal, useToast } from '../../components/ui'
+import { useState } from 'react'
+import { Article, WritingEditor } from './WritingEditor'
+import { Card, Confirm, Empty, Field, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { api, V1 } from '../../lib/api'
 import type { TripNote } from '../../lib/types'
 import { useSortDrag } from './useSortDrag'
 import { useReorder } from './useReorder'
 import { useTrip } from './ctx'
-
-function Article({ body }: { body: string }) {
-  return <article className="trip-markdown">
-    <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']}>{body}</Markdown>
-  </article>
-}
 
 function NoteLink({ note, current, index, move, select }: {
   note: TripNote; current: boolean; index: number; move?: (to: number) => void; select: () => void
@@ -88,43 +81,15 @@ export function Notes() {
 function NoteEditor({ initial, base, canSave, onSaved, close }: {
   initial: TripNote; base: string; canSave: boolean; onSaved: (n: TripNote) => void; close: () => void
 }) {
-  const formId = useId()
   const [title, setTitle] = useState(initial.title)
   const [body, setBody] = useState(initial.body)
-  const [preview, show] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, fail] = useState('')
-  const [discard, confirm] = useState(false)
-  function cancel() {
-    if (busy) return
-    if (title !== initial.title || body !== initial.body) confirm(true)
-    else close()
+  async function save() {
+    const data = { title, body, revision: initial.revision }
+    onSaved(initial.id ? await api.put<TripNote>(base + '/' + initial.id, data) : await api.post<TripNote>(base, data))
   }
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    if (!canSave || busy || !title.trim()) return
-    setBusy(true)
-    try {
-      const data = { title, body, revision: initial.revision }
-      onSaved(initial.id ? await api.put<TripNote>(base + '/' + initial.id, data) : await api.post<TripNote>(base, data))
-    } catch (e) { fail((e as Error).message); setBusy(false) }
-  }
-  return <>
-    <Modal title={initial.id ? 'Edit note' : 'New note'} size="lg" className="note-editor" onClose={cancel} footer={<>
-      <button type="button" className="btn" onClick={cancel}>Cancel</button>
-      <button type="submit" form={formId} className="btn primary" disabled={!canSave || busy || !title.trim()}>Save note</button>
-    </>}>
-      <form id={formId} onSubmit={save}>
-        <Field label="Title"><input required autoComplete="off" autoFocus value={title} onChange={e => setTitle(e.target.value)} /></Field>
-        <div className="tabs sub">
-          <button type="button" aria-pressed={!preview} className={!preview ? 'active' : ''} onClick={() => show(false)}>Write</button>
-          <button type="button" aria-pressed={preview} className={preview ? 'active' : ''} onClick={() => show(true)}>Preview</button>
-        </div>
-        {preview ? <Article body={body} /> :
-          <textarea className="note-source" aria-label="Markdown" placeholder="Write in Markdown…" rows={14} value={body} onChange={e => setBody(e.target.value)} />}
-        {error && <div role="alert" className="danger-text">{error}</div>}
-      </form>
-    </Modal>
-    {discard && <Confirm title="Discard changes?" message="Your edits will be lost." confirmLabel="Discard" onConfirm={close} onCancel={() => confirm(false)} />}
-  </>
+  return <WritingEditor title={initial.id ? 'Edit note' : 'New note'} body={body} onChange={setBody}
+    dirty={title !== initial.title || body !== initial.body} disabled={!canSave || !title.trim()}
+    saveLabel="Save note" save={save} close={close}>
+    <Field label="Title"><input required autoComplete="off" autoFocus value={title} onChange={e => setTitle(e.target.value)} /></Field>
+  </WritingEditor>
 }

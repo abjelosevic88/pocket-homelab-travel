@@ -320,11 +320,11 @@ func (s *Store) DeleteChecklistItem(ctx context.Context, tripID, id int64) error
 
 // ---- journal ----
 
-const journalCols = `j.id, j.trip_id, j.user_id, COALESCE(u.name, ''), j.date, j.title, j.body, j.mood, j.lat, j.lng, j.created_at, j.updated_at`
+const journalCols = `j.id, j.trip_id, j.user_id, COALESCE(u.name, ''), j.date, j.title, j.body, j.markdown, j.mood, j.lat, j.lng, j.created_at, j.updated_at`
 
 func scanJournal(row interface{ Scan(...any) error }) (*JournalEntry, error) {
 	var j JournalEntry
-	if err := row.Scan(&j.ID, &j.TripID, &j.UserID, &j.UserName, &j.Date, &j.Title, &j.Body, &j.Mood, &j.Lat, &j.Lng, &j.CreatedAt, &j.UpdatedAt); err != nil {
+	if err := row.Scan(&j.ID, &j.TripID, &j.UserID, &j.UserName, &j.Date, &j.Title, &j.Body, &j.Markdown, &j.Mood, &j.Lat, &j.Lng, &j.CreatedAt, &j.UpdatedAt); err != nil {
 		return nil, notFound(err)
 	}
 	return &j, nil
@@ -359,7 +359,7 @@ func (s *Store) LatestJournal(ctx context.Context, userID int64, limit int) ([]J
 	out := []JournalEntry{}
 	for rows.Next() {
 		var j JournalEntry
-		if err := rows.Scan(&j.ID, &j.TripID, &j.UserID, &j.UserName, &j.Date, &j.Title, &j.Body, &j.Mood, &j.Lat, &j.Lng, &j.CreatedAt, &j.UpdatedAt, &j.TripName); err != nil {
+		if err := rows.Scan(&j.ID, &j.TripID, &j.UserID, &j.UserName, &j.Date, &j.Title, &j.Body, &j.Markdown, &j.Mood, &j.Lat, &j.Lng, &j.CreatedAt, &j.UpdatedAt, &j.TripName); err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -374,7 +374,7 @@ func (s *Store) GetJournal(ctx context.Context, tripID, id int64) (*JournalEntry
 
 // CreateJournal inserts an entry.
 func (s *Store) CreateJournal(ctx context.Context, j *JournalEntry) error {
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO journal (trip_id, user_id, date, title, body, mood, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, j.TripID, j.UserID, j.Date, j.Title, j.Body, j.Mood, j.Lat, j.Lng)
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO journal (trip_id, user_id, date, title, body, markdown, mood, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, j.TripID, j.UserID, j.Date, j.Title, j.Body, j.Markdown, j.Mood, j.Lat, j.Lng)
 	if err != nil {
 		return err
 	}
@@ -384,7 +384,7 @@ func (s *Store) CreateJournal(ctx context.Context, j *JournalEntry) error {
 
 // UpdateJournal saves an entry.
 func (s *Store) UpdateJournal(ctx context.Context, j *JournalEntry) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE journal SET date = ?, title = ?, body = ?, mood = ?, lat = ?, lng = ?, updated_at = ? WHERE id = ? AND trip_id = ?`, j.Date, j.Title, j.Body, j.Mood, j.Lat, j.Lng, Now(), j.ID, j.TripID)
+	_, err := s.DB.ExecContext(ctx, `UPDATE journal SET date = ?, title = ?, body = ?, markdown = ?, mood = ?, lat = ?, lng = ?, updated_at = ? WHERE id = ? AND trip_id = ?`, j.Date, j.Title, j.Body, j.Markdown, j.Mood, j.Lat, j.Lng, Now(), j.ID, j.TripID)
 	return err
 }
 

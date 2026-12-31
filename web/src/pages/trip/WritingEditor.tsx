@@ -1,0 +1,79 @@
+import { useId, useState } from 'react'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { Confirm, Modal } from '../../components/ui'
+
+export function Article({ body }: { body: string }) {
+  return <article className="trip-markdown" onClick={e => {
+    // Journal cards open the editor on click. Links should only navigate.
+    if ((e.target as Element).closest('a')) e.stopPropagation()
+  }}>
+    <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']}>{body}</Markdown>
+  </article>
+}
+
+interface WritingEditorProps {
+  title: string
+  children: React.ReactNode
+  body: string
+  onChange: (body: string) => void
+  markdown?: boolean
+  onMarkdownChange?: (enabled: boolean) => void
+  dirty: boolean
+  disabled: boolean
+  saveLabel: string
+  save: () => Promise<void>
+  close: () => void
+  onDelete?: () => void
+  autoFocus?: boolean
+}
+
+export function WritingEditor({ title, children, body, onChange, markdown = true, onMarkdownChange,
+  dirty, disabled, saveLabel, save, close, onDelete, autoFocus }: WritingEditorProps) {
+  const formId = useId()
+  const [preview, show] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, fail] = useState('')
+  const [discard, confirm] = useState(false)
+  function cancel() {
+    if (busy) return
+    if (dirty) confirm(true)
+    else close()
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (disabled || busy) return
+    setBusy(true)
+    try { await save() } catch (e) { fail((e as Error).message); setBusy(false) }
+  }
+  return <>
+    <Modal title={title} size="lg" className="note-editor" onClose={cancel} footer={<>
+      {onDelete && <>
+        <button type="button" className="btn ghost danger-text" disabled={busy} onClick={onDelete}>Delete</button>
+        <span className="spacer" />
+      </>}
+      <button type="button" className="btn" disabled={busy} onClick={cancel}>Cancel</button>
+      <button type="submit" form={formId} className="btn primary" disabled={disabled || busy}>{saveLabel}</button>
+    </>}>
+      <form id={formId} onSubmit={submit}>
+        <div className="grid" style={{ gap: 14 }}>{children}</div>
+        <div className="row">
+          <div className="tabs sub">
+            <button type="button" aria-pressed={!preview} className={!preview ? 'active' : ''} onClick={() => show(false)}>Write</button>
+            <button type="button" aria-pressed={preview} className={preview ? 'active' : ''} onClick={() => show(true)}>Preview</button>
+          </div>
+          {onMarkdownChange && <label className="row small">
+            <input type="checkbox" checked={markdown} onChange={e => onMarkdownChange(e.target.checked)} />
+            Markdown
+          </label>}
+        </div>
+        {!preview ? <textarea className="note-source" aria-label={markdown ? 'Markdown' : 'Plain text'}
+          placeholder={markdown ? 'Write in Markdown…' : 'Write in plain text…'} autoFocus={autoFocus}
+          value={body} onChange={e => onChange(e.target.value)} /> :
+          markdown ? <Article body={body} /> : <div className="plain-preview">{body}</div>}
+        {error && <div role="alert" className="danger-text">{error}</div>}
+      </form>
+    </Modal>
+    {discard && <Confirm title="Discard changes?" message="Your edits will be lost." confirmLabel="Discard" onConfirm={close} onCancel={() => confirm(false)} />}
+  </>
+}

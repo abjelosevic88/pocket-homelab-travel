@@ -203,12 +203,13 @@ func (s *Server) handleListJournal(w http.ResponseWriter, r *http.Request) {
 }
 
 type journalInput struct {
-	Date  string   `json:"date"`
-	Title string   `json:"title"`
-	Body  string   `json:"body"`
-	Mood  string   `json:"mood"`
-	Lat   *float64 `json:"lat"`
-	Lng   *float64 `json:"lng"`
+	Markdown bool     `json:"markdown"`
+	Date     string   `json:"date"`
+	Title    string   `json:"title"`
+	Body     string   `json:"body"`
+	Mood     string   `json:"mood"`
+	Lat      *float64 `json:"lat"`
+	Lng      *float64 `json:"lng"`
 }
 
 func (s *Server) handleCreateJournal(w http.ResponseWriter, r *http.Request) {
@@ -228,7 +229,7 @@ func (s *Server) handleCreateJournal(w http.ResponseWriter, r *http.Request) {
 	if in.Date == "" {
 		in.Date = store.Today()
 	}
-	j := &store.JournalEntry{TripID: t.ID, UserID: userFrom(r.Context()).ID, Date: in.Date, Title: strings.TrimSpace(in.Title), Body: in.Body, Mood: in.Mood, Lat: in.Lat, Lng: in.Lng}
+	j := &store.JournalEntry{TripID: t.ID, UserID: userFrom(r.Context()).ID, Date: in.Date, Title: strings.TrimSpace(in.Title), Body: in.Body, Markdown: in.Markdown, Mood: in.Mood, Lat: in.Lat, Lng: in.Lng}
 	if err := s.store.CreateJournal(r.Context(), j); err != nil {
 		s.fail(w, err, "create journal")
 		return
@@ -273,6 +274,9 @@ func (s *Server) handleUpdateJournal(w http.ResponseWriter, r *http.Request) {
 	}
 	if keys["body"] {
 		j.Body = in.Body
+	}
+	if keys["markdown"] {
+		j.Markdown = in.Markdown
 	}
 	if keys["mood"] {
 		j.Mood = in.Mood
