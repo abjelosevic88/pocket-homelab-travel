@@ -142,7 +142,7 @@ export default function TripPage() {
       {editing?.kind === 'transport' && <TransportModal trip={t} item={editing.item as Transport | null} defaults={editing.defaults} onClose={close} onSaved={afterSave} />}
       {editing?.kind === 'expense' && <ExpenseModal trip={t} item={editing.item as Expense | null} defaults={editing.defaults} onClose={close} onSaved={afterSave} />}
       {editing?.kind === 'journal' && <JournalModal trip={t} item={editing.item as JournalEntry | null} defaults={editing.defaults} onClose={close} onSaved={afterSave} />}
-      {editing?.kind === 'trip' && <TripModal trip={editing.item as Trip} onClose={close} onSaved={afterSave} />}
+      {editing?.kind === 'trip' && <TripModal hasCustomCover={ov.has_custom_cover} trip={editing.item as Trip} onClose={close} onSaved={afterSave} />}
     </TripCtx.Provider>
   )
 }
