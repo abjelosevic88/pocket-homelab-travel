@@ -15,6 +15,16 @@ All endpoints live under `/api/v1`. Authenticate with the session cookie (the UI
 | POST | `/trips/{id}/duplicate` | `{name, start_date}` |
 | POST | `/trips/{id}/refresh` | Drop caches, re-sync the costs from Pocket Money |
 
+## World clocks
+
+`GET /trips/{id}/overview` includes the caller's `world_clocks`. Anyone with access to the trip, including a viewer, can replace their own preferences with `PUT /trips/{id}/world-clocks`.
+
+```json
+{"mode":"smart","items":[{"label":"Vancouver","zone":"America/Vancouver"},{"label":"Home","zone":"Europe/Zurich"}]}
+```
+
+Choose `smart` to show non-local clocks first, `all` to preserve the saved order or `hidden` to hide the strip. Use up to 12 clocks with IANA time zones and labels of 1–40 characters. An empty list clears the clocks.
+
 ## Items
 
 `/trips/{id}/places`, `/lodging`, `/transport`, `/expenses`, `/journal`, `/documents` — `GET` list, `POST` create, `PUT /{itemId}` update (only sent fields change), `DELETE /{itemId}`.

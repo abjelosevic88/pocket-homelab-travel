@@ -345,6 +345,7 @@ func (s *Server) Router() http.Handler {
 				r.Get("/", s.handleGetTrip)
 				r.Put("/", s.handleUpdateTrip)
 				r.Delete("/", s.handleDeleteTrip)
+				r.Put("/world-clocks", s.handleWorldClocks)
 				r.Get("/overview", s.handleTripOverview)
 				r.Get("/activity", s.handleTripActivity)
 				r.Put("/members", s.handleTripMembers)

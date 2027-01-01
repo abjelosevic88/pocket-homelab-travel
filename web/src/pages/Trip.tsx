@@ -9,6 +9,7 @@ import { Icon } from '../components/icons'
 import { TRIP_TABS } from '../components/CommandPalette'
 import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
+import { WorldClocks } from './trip/WorldClocks'
 import { OverviewTab } from './trip/Overview'
 import { Itinerary } from './trip/Itinerary'
 import { Places, PlaceModal } from './trip/Places'
@@ -95,12 +96,13 @@ export default function TripPage() {
   return (
     <TripCtx.Provider value={state}>
       <div className={`hero ${t.has_cover ? 'has-cover' : ''}`} style={heroStyle}>
-        <div className="hero-body">
-          <div>
+        <div className="hero-body trip-header">
+          <div className="trip-header-info">
             <div className="row" style={{ gap: 8, marginBottom: 6 }}><span className="status-pill">{running ? `Day ${daysBetween(t.start_date, today) + 1} of ${t.days}` : until ? `In ${until} days` : STATUS_LABEL[t.status]}</span>{t.archived && <span className="status-pill"><Icon name="archive" size={12} />Archived</span>}</div>
             <h1>{t.name}</h1>
             <div className="meta-line"><span><Icon name="pin" size={14} />{t.destination || 'No destination yet'}</span><span><Icon name="calendar" size={14} />{fmtRange(t.start_date, t.end_date)}</span>{t.days > 0 && <span>{plural(t.days, 'day')}</span>}{t.members && t.members.length > 1 && <span><Icon name="users" size={14} />{t.members.map(m => m.name.split(' ')[0]).join(', ')}</span>}</div>
           </div>
+          <WorldClocks key={t.id} />
           <div className="row">
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
