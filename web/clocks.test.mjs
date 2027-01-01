@@ -30,3 +30,11 @@ test('digital clocks use the personal time format or browser locale', () => {
   setDateFormats('auto', 'auto')
   assert.equal(fmtClock('17:05'), new Date(2000, 0, 1, 17, 5).toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'}))
 })
+
+test('smart puts local aliases last and preserves saved zone names', () => {
+  for (const [saved, device] of [['Asia/Kolkata', 'Asia/Calcutta'], ['Asia/Calcutta', 'Asia/Kolkata']]) {
+    const items = [{ label: 'India', zone: saved }, { label: 'Colombo', zone: 'Asia/Colombo' }]
+    // Colombo shares India's UTC offset but is a distinct zone.
+    assert.deepEqual(readings({ mode: 'smart', items }, when, device).map(r => r.zone), ['Asia/Colombo', saved])
+  }
+})
