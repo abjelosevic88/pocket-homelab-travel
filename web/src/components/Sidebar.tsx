@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { V1 } from '../lib/api'
+import { lastNotesView } from '../lib/notesView'
 import { useApp } from '../lib/app-context'
 import type { Trip } from '../lib/types'
 import { daysBetween, todayISO } from '../lib/format'
@@ -110,6 +111,7 @@ function TripGroup({ title, list, onAdd, onNavigate, add, closed }: { title: str
 function TripRow({ t, onAdd, onNavigate }: { t: Trip; onAdd: (k: AddKind, t?: Trip) => void; onNavigate: () => void }) {
   const navigate = useNavigate()
   const [menu, setMenu] = useState<Anchor | null>(null)
+  const { user } = useApp()
   const go = (tab = '') => { onNavigate(); navigate(`/trips/${t.id}${tab ? `/${tab}` : ''}`) }
   const canEdit = t.role !== 'viewer'
   const today = todayISO()
@@ -122,7 +124,7 @@ function TripRow({ t, onAdd, onNavigate }: { t: Trip; onAdd: (k: AddKind, t?: Tr
     { label: 'Map', icon: 'map', onSelect: () => go('map') },
     { label: 'Budget', icon: 'wallet', onSelect: () => go('budget') },
     { label: 'Checklists', icon: 'checklist', onSelect: () => go('lists') },
-    { label: 'Journal', icon: 'book', onSelect: () => go('journal') },
+    { label: 'Notes', icon: 'book', onSelect: () => go(lastNotesView(user?.id)) },
     { label: 'Photos', icon: 'camera', onSelect: () => go('photos') },
     'sep',
     { label: 'Trip settings', icon: 'settings', onSelect: () => go('settings') },

@@ -237,6 +237,7 @@ type ChecklistItem struct {
 
 // JournalEntry is a diary note written during (or after) the trip.
 type JournalEntry struct {
+	Markdown  bool     `json:"markdown"`
 	ID        int64    `json:"id"`
 	TripID    int64    `json:"trip_id"`
 	UserID    int64    `json:"user_id"`

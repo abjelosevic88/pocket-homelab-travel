@@ -9,7 +9,7 @@ All endpoints live under `/api/v1`. Authenticate with the session cookie (the UI
 | GET | `/trips?archived=0&q=` | The caller's own trips and the ones shared with them, with counts. Everyone else's trips answer 404, admins included |
 | POST | `/trips` | Create: `name`, `destination`, `start_date`, `end_date`, `currency`, `budget`, `firefly_tag` (the Money tag), … |
 | GET/PUT/DELETE | `/trips/{id}` | |
-| GET | `/trips/{id}/overview` | Everything: trip, places, lodging, transport, expenses, checklists, journal, documents, budget, integrations |
+| GET | `/trips/{id}/overview` | Everything: trip, places, lodging, transport, expenses, notes, checklists, journal, documents, budget, integrations |
 | PUT | `/trips/{id}/members` | `{members:[{user_id, role}]}` (owner only) |
 | POST | `/trips/{id}/cover` | multipart `file` |
 | POST | `/trips/{id}/duplicate` | `{name, start_date}` |
@@ -33,6 +33,22 @@ Choose `smart` to show non-local clocks first, `all` to preserve the saved order
 - Place photos: `GET /trips/{id}/places/{pid}/photos`, `POST …/photos` (multipart `file`), `POST …/photos/find` (Wikipedia/Commons lookup), `POST /trips/{id}/places/photos/find-missing` (background, every place without photos), `GET /trips/{id}/places/photos/{photoID}` (file), `DELETE …/photos/{photoID}`, `POST …/photos/{photoID}/cover`. `POST /trips/{id}/places/{pid}/image` and `/lodging/{lid}/image` still accept a single multipart `file`.
 - `/trips/{id}/checklists` `POST {name, kind, template, items[]}`; `POST /checklists/{cid}/items {text}` (multi-line = several items); `PUT /checklists/items/{iid} {done, text}`.
 - `POST /trips/{id}/documents` — multipart `file`, `kind`, `name`.
+
+## Trip notes and journal
+
+The trip overview includes `notes` in sidebar order. A note has `id`, `title`, `body` (Markdown) and `revision`. Trip members can read notes. Owners and editors can change them.
+
+| Method | Path | Request and result |
+|---|---|---|
+| GET | `/trips/{id}/notes` | List notes in sidebar order. |
+| POST | `/trips/{id}/notes` | Send `{"title":"Route","body":"## Day one"}`. The title must contain text. The body defaults to an empty string. Returns the new note at revision 1 and places it first. |
+| PUT | `/trips/{id}/notes/{noteId}` | Send the current `revision` and at least one of `title` or `body`. For example, `{"revision":1,"title":"New route"}` keeps the body. An empty body string clears it. Returns the updated note with its revision incremented. |
+| DELETE | `/trips/{id}/notes/{noteId}?revision=2` | Supply the current revision. Returns 204. |
+| PUT | `/trips/{id}/notes/reorder` | Send both complete ID lists, e.g. `{"previous":[9,4],"ids":[4,9]}`. Returns 204. Reordering leaves note revisions unchanged. |
+
+A missing or invalid revision returns 400. A stale revision, a removed note or a changed order returns 409. Fetch the current notes before retrying. Trip JSON, Pocket Move and duplication preserve note order. Copies receive new IDs and start at revision 1.
+
+Journal entries support `markdown: true`. Omitting the flag on creation or import means plain text. Omitting it on update preserves the stored format. The web editor escapes plain text in a draft and saves the converted body and flag together. Exports preserve both formats. Trip duplication leaves journal entries behind.
 
 ## Money & integrations
 

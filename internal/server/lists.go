@@ -74,44 +74,6 @@ func (s *Server) handleCreateChecklist(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, c)
 }
 
-// Require the complete order so a stale client cannot overwrite another editor's changes.
-func (s *Server) handleReorderChecklists(w http.ResponseWriter, r *http.Request) {
-	if !s.canEdit(w, r) {
-		return
-	}
-	var in struct {
-		Previous []int64 `json:"previous"`
-		IDs      []int64 `json:"ids"`
-	}
-	if decode(r, &in) != nil || len(in.IDs) == 0 || len(in.IDs) != len(in.Previous) {
-		writeErr(w, 400, "expected the previous and new checklist order")
-		return
-	}
-	remaining := make(map[int64]bool, len(in.Previous))
-	for _, id := range in.Previous {
-		remaining[id] = true
-	}
-	for _, id := range in.IDs {
-		if !remaining[id] {
-			writeErr(w, 400, "invalid or repeated checklist ID")
-			return
-		}
-		delete(remaining, id)
-	}
-	tripID := tripFrom(r.Context()).trip.ID
-	err := s.store.ReorderChecklists(r.Context(), tripID, in.Previous, in.IDs)
-	if err == store.ErrConflict {
-		writeErr(w, 409, "Checklists changed. Try moving the list again.")
-		return
-	}
-	if err != nil {
-		s.fail(w, err, "reorder checklists")
-		return
-	}
-	s.store.TouchTrip(r.Context(), tripID)
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (s *Server) handleUpdateChecklist(w http.ResponseWriter, r *http.Request) {
 	if !s.canEdit(w, r) {
 		return
@@ -241,12 +203,13 @@ func (s *Server) handleListJournal(w http.ResponseWriter, r *http.Request) {
 }
 
 type journalInput struct {
-	Date  string   `json:"date"`
-	Title string   `json:"title"`
-	Body  string   `json:"body"`
-	Mood  string   `json:"mood"`
-	Lat   *float64 `json:"lat"`
-	Lng   *float64 `json:"lng"`
+	Markdown bool     `json:"markdown"`
+	Date     string   `json:"date"`
+	Title    string   `json:"title"`
+	Body     string   `json:"body"`
+	Mood     string   `json:"mood"`
+	Lat      *float64 `json:"lat"`
+	Lng      *float64 `json:"lng"`
 }
 
 func (s *Server) handleCreateJournal(w http.ResponseWriter, r *http.Request) {
@@ -266,7 +229,7 @@ func (s *Server) handleCreateJournal(w http.ResponseWriter, r *http.Request) {
 	if in.Date == "" {
 		in.Date = store.Today()
 	}
-	j := &store.JournalEntry{TripID: t.ID, UserID: userFrom(r.Context()).ID, Date: in.Date, Title: strings.TrimSpace(in.Title), Body: in.Body, Mood: in.Mood, Lat: in.Lat, Lng: in.Lng}
+	j := &store.JournalEntry{TripID: t.ID, UserID: userFrom(r.Context()).ID, Date: in.Date, Title: strings.TrimSpace(in.Title), Body: in.Body, Markdown: in.Markdown, Mood: in.Mood, Lat: in.Lat, Lng: in.Lng}
 	if err := s.store.CreateJournal(r.Context(), j); err != nil {
 		s.fail(w, err, "create journal")
 		return
@@ -311,6 +274,9 @@ func (s *Server) handleUpdateJournal(w http.ResponseWriter, r *http.Request) {
 	}
 	if keys["body"] {
 		j.Body = in.Body
+	}
+	if keys["markdown"] {
+		j.Markdown = in.Markdown
 	}
 	if keys["mood"] {
 		j.Mood = in.Mood
