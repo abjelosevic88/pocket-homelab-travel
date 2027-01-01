@@ -17,9 +17,9 @@ All endpoints live under `/api/v1`. Authenticate with the session cookie (the UI
 
 ## Overnight locations
 
-The overview includes an `overnights` map of local dates to sleeping locations. Owners and editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` for a date within the trip (up to 160 characters). An empty string clears that night. The response is the updated map. Lodging reservations remain unchanged.
+The overview includes an `overnights` map of local dates to sleeping locations. Owners and editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` for a date within the trip (up to 160 characters). An empty string clears that night, even if the trip has since been shortened and the date is now outside the trip. The response is the updated map. Lodging reservations remain unchanged.
 
-JSON backups include these locations. Duplicating a trip shifts them with the start date.
+JSON backups include these locations. Duplicating a trip copies only locations within the current trip dates and shifts them with the start date.
 
 ## World clocks
 

@@ -444,7 +444,9 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 	}
 	shifted := make(map[string]string, len(nights))
 	for day, location := range nights {
-		shifted[shiftDate(day)] = location
+		if overnightInTrip(src, day) {
+			shifted[shiftDate(day)] = location
+		}
 	}
 	if err := s.store.CreateTripWithDetails(ctx, &nt, notes, shifted); err != nil {
 		s.fail(w, err, "create trip")
