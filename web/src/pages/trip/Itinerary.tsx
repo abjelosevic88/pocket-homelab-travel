@@ -1,18 +1,40 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { Place } from '../../lib/types'
 import { LODGING_ICONS, PLACE_ICONS, TRANSPORT_ICONS, WX_ICON } from '../../lib/types'
 import { dateRange, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
-import { Card, Empty, useToast } from '../../components/ui'
+import { Card, Empty, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { useTrip } from './ctx'
 import { lodgingSub, placeSub, transportSub } from './Overview'
 import { PlanModal } from './ai'
+import { MonthGrid } from './MonthGrid'
+import { itineraryView, selectedDay, type ItineraryView } from '../../lib/itinerary'
 
-type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
+export type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
 export function Itinerary() {
+  const { user } = useApp()
+  const { trip } = useTrip()
+  const storageKey = ['itinerary-view', user?.id, trip.id, trip.created_at].join(':')
+  return <TripItinerary key={storageKey} storageKey={storageKey} />
+}
+
+function TripItinerary({ storageKey }: { storageKey: string }) {
+  const [preference, setPreference] = useState(() => {
+    try { return localStorage.getItem(storageKey) } catch { return null }
+  })
+  function changeView(view: ItineraryView) {
+    setPreference(view)
+    try { localStorage.setItem(storageKey, view) } catch { /* Keep the in-memory choice. */ }
+  }
+  const [choice, select] = useState('')
+  const detail = useRef<HTMLDivElement>(null)
+  function openDay(day: string) {
+    select(day)
+    requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'nearest' }))
+  }
   const { ov, trip, weather, timeline, route, canEdit, edit, patch } = useTrip()
   const { settings } = useApp()
   const { toast } = useToast()
@@ -23,7 +45,9 @@ export function Itinerary() {
   const today = todayISO()
   const unit = settings?.distance_unit || 'km'
   const days = dateRange(trip.start_date, trip.end_date)
-  if (days.length === 0) return <Empty title="Set the trip dates first">The itinerary is one column per day; places, stays and transport fall into place by date.</Empty>
+  if (days.length === 0) return <Empty title="Set the trip dates first">Places, stays and transport fall into place by date.</Empty>
+  const view = itineraryView(preference, days.length)
+  const selected = selectedDay(days, choice, today)
   const ideas = ov.places.filter(p => !p.day_date)
   const rowsFor = (d: string): Row[] => {
     const rows: Row[] = []
@@ -63,22 +87,26 @@ export function Itinerary() {
       <Card flush>
         <div className="pad" style={{ paddingBottom: 0 }}>
           <div className="row wrap" style={{ marginBottom: 6 }}>
-            <span className="muted small">{days.length} days · drag places between days to reschedule · tick when visited</span>
+            <Segmented<ItineraryView> label="Itinerary view" value={view} onChange={changeView}
+              options={[{ value: 'list', label: 'List' }, { value: 'month', label: 'Month' }]} />
+            <span className="muted small">{days.length} {days.length === 1 ? 'day' : 'days'}{canEdit && ' · drag places between days to reschedule · tick when visited'}</span>
             <span className="spacer" />
             {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
             {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
           </div>
         </div>
+        {view === 'month' && <MonthGrid openDay={openDay} {...{ days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop }} />}
         <div className="pad" style={{ paddingTop: 0 }}>
-          {days.map((d, i) => {
+          {(view === 'month' ? [selected] : days).map((d, i) => {
             const rows = rowsFor(d)
             const wx = weather.find(w => w.date === d)
             const km = route?.days_km?.[d]
             return (
-              <div key={d} className={`day ${d === today ? 'today' : ''}`}>
+              <div key={d} ref={view === 'month' ? detail : undefined} className={`day ${d === today ? 'today' : ''}`}>
                 <div className="day-head">
-                  <h3>Day {i + 1}{d === today && ' · today'}</h3>
+                  <h3>Day {(view === 'month' ? days.indexOf(d) : i) + 1}{d === today && ' · today'}</h3>
                   <div className="muted">{weekday(d, true)}, {fmtDate(d, false)}</div>
+                  {view === 'month' && canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, { day_date: d })}><Icon name="plus" size={14} />Add place</button>}
                   {(wx || km) && <div className="wx">{wx && <span><span className="big">{WX_ICON(wx.code)}</span> {Math.round(wx.tmax)}° <span className="muted">/ {Math.round(wx.tmin)}°</span></span>}{km != null && km > 0 && <span className="muted" title="Recorded by Dawarich"><Icon name="route" size={13} />{fmtKm(km, unit)}</span>}</div>}
                 </div>
                 <div className={`day-items ${over === d ? 'over' : ''}`} onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }} onDragLeave={() => setOver(o => o === d ? null : o)} onDrop={e => { e.preventDefault(); drop(d) }}>
