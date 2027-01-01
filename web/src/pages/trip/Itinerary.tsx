@@ -3,14 +3,14 @@ import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { Place } from '../../lib/types'
 import { LODGING_ICONS, PLACE_ICONS, TRANSPORT_ICONS, WX_ICON } from '../../lib/types'
-import { dateRange, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
+import { dateRange, daysBetween, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
 import { Card, Empty, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { useTrip } from './ctx'
 import { lodgingSub, placeSub, transportSub } from './Overview'
 import { PlanModal } from './ai'
 import { MonthGrid } from './MonthGrid'
-import { itineraryView, selectedDay, type ItineraryView } from '../../lib/itinerary'
+import { itineraryView, selectedDay, tripMonth, type ItineraryView } from '../../lib/itinerary'
 
 export type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
@@ -44,10 +44,15 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
   const [plan, setPlan] = useState(false)
   const today = todayISO()
   const unit = settings?.distance_unit || 'km'
-  const days = dateRange(trip.start_date, trip.end_date)
-  if (days.length === 0) return <Empty title="Set the trip dates first">Places, stays and transport fall into place by date.</Empty>
-  const view = itineraryView(preference, days.length)
-  const selected = selectedDay(days, choice, today)
+  const { start_date: start, end_date: end } = trip
+  if (!start || !end || end < start) return <Empty title="Set the trip dates first">Places, stays and transport fall into place by date.</Empty>
+  const count = daysBetween(start, end) + 1
+  const view = itineraryView(preference, count)
+  const selected = selectedDay(start, end, choice, today)
+  const month = tripMonth(start, end, selected)
+  // dateRange caps lists at 400 days. Page longer lists with the same month controls.
+  const paged = count > 400
+  const days = view === 'month' ? [selected] : paged ? month.dates : dateRange(start, end)
   const ideas = ov.places.filter(p => !p.day_date)
   const rowsFor = (d: string): Row[] => {
     const rows: Row[] = []
@@ -89,27 +94,31 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
           <div className="row wrap" style={{ marginBottom: 6 }}>
             <Segmented<ItineraryView> label="Itinerary view" value={view} onChange={changeView}
               options={[{ value: 'list', label: 'List' }, { value: 'month', label: 'Month' }]} />
-            <span className="muted small">{days.length} {days.length === 1 ? 'day' : 'days'}{canEdit && ' · drag places between days to reschedule · tick when visited'}</span>
+            <span className="muted small">{count} {count === 1 ? 'day' : 'days'}{canEdit && ' · open a place to change its day or drag it to a date'}</span>
             <span className="spacer" />
             {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
             {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
           </div>
         </div>
-        {view === 'month' && <MonthGrid openDay={openDay} {...{ days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop }} />}
+        {(view === 'month' || paged) && <MonthGrid showGrid={view === 'month'} openDay={openDay} {...{ month, selected, select, rowsFor, dragId, setDragId, over, setOver, drop }} />}
         <div className="pad" style={{ paddingTop: 0 }}>
-          {(view === 'month' ? [selected] : days).map((d, i) => {
+          {days.map(d => {
             const rows = rowsFor(d)
+            const stays = view === 'month' ? ov.lodging.filter(l => l.check_in && l.check_in.slice(0, 10) < d && d < l.check_out.slice(0, 10)) : []
             const wx = weather.find(w => w.date === d)
             const km = route?.days_km?.[d]
             return (
               <div key={d} ref={view === 'month' ? detail : undefined} className={`day ${d === today ? 'today' : ''}`}>
                 <div className="day-head">
-                  <h3>Day {(view === 'month' ? days.indexOf(d) : i) + 1}{d === today && ' · today'}</h3>
+                  <h3>Day {daysBetween(start, d) + 1}{d === today && ' · today'}</h3>
                   <div className="muted">{weekday(d, true)}, {fmtDate(d, false)}</div>
                   {view === 'month' && canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, { day_date: d })}><Icon name="plus" size={14} />Add place</button>}
                   {(wx || km) && <div className="wx">{wx && <span><span className="big">{WX_ICON(wx.code)}</span> {Math.round(wx.tmax)}° <span className="muted">/ {Math.round(wx.tmin)}°</span></span>}{km != null && km > 0 && <span className="muted" title="Recorded by Dawarich"><Icon name="route" size={13} />{fmtKm(km, unit)}</span>}</div>}
                 </div>
                 <div className={`day-items ${over === d ? 'over' : ''}`} onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }} onDragLeave={() => setOver(o => o === d ? null : o)} onDrop={e => { e.preventDefault(); drop(d) }}>
+                  {stays.map(l => <button type="button" key={l.id} className="item month-night" onClick={() => edit('lodging', l)}>
+                    <Icon name="bed" size={16} />Staying at {l.name}
+                  </button>)}
                   {rows.length === 0 && <div className="item ghost" onClick={() => canEdit && edit('place', null, { day_date: d })}>Free day{canEdit && ' — click to add something or drop a place here'}</div>}
                   {rows.map(r => (
                     <div key={r.key} className={`item ${r.kind === 'journey' || r.kind === 'visit' ? 'recorded' : ''} ${dragId != null && r.place?.id === dragId ? 'dragging' : ''}`} draggable={canEdit && !!r.place} onDragStart={() => r.place && setDragId(r.place.id)} onDragEnd={() => { setDragId(null); setOver(null) }}
@@ -134,7 +143,7 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
               {ideas.map(p => <div key={p.id} className={`item ${dragId === p.id ? 'dragging' : ''}`} draggable={canEdit} onDragStart={() => setDragId(p.id)} onDragEnd={() => { setDragId(null); setOver(null) }} onClick={() => edit('place', p)}><span className="ico">{PLACE_ICONS[p.category] || '📍'}</span><span className="txt"><span className="title">{p.name}</span><span className="sub">{placeSub(p) || p.category}</span></span>{canEdit && <span className="drag-handle"><Icon name="grip" size={16} strokeWidth={2.8} /></span>}</div>)}
             </div>
           )}
-          <p className="muted small mt-sm">Drag an idea onto a day to schedule it; drop a scheduled place here to unschedule.</p>
+          {canEdit && <p className="muted small mt-sm">Open an idea to choose a day, or drag it onto the itinerary. Clear its day to unschedule it.</p>}
         </Card>
       </div>
     </div>

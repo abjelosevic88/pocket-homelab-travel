@@ -14,18 +14,18 @@ test('List through two weeks, Month after that, explicit choices always win', ()
 
 test('use the selected day, then today, then the first trip day when dates change', () => {
   const days = dateRange('2026-12-31', '2027-01-02')
-  assert.equal(selectedDay(days, days[2], days[1]), days[2])
-  assert.equal(selectedDay(days, '2026-12-30', days[1]), days[1])
-  assert.equal(selectedDay(days, '', '2027-01-10'), days[0])
+  assert.equal(selectedDay(days[0], days.at(-1), days[2], days[1]), days[2])
+  assert.equal(selectedDay(days[0], days.at(-1), '2026-12-30', days[1]), days[1])
+  assert.equal(selectedDay(days[0], days.at(-1), '', '2027-01-10'), days[0])
 })
 
 test('partial weeks and navigation stay within trip dates across New Year', () => {
   const days = dateRange('2026-12-31', '2027-01-02')
-  const december = tripMonth(days, days[0])
+  const december = tripMonth(days[0], days.at(-1), days[0])
   assert.deepEqual(december.weeks, [['', '', '', days[0], '', '', '']])
   assert.equal(december.previous, undefined)
   assert.equal(december.next, days[1])
-  const january = tripMonth(days, december.next)
+  const january = tripMonth(days[0], days.at(-1), december.next)
   assert.deepEqual(january.weeks, [['', '', '', '', days[1], days[2], '']])
   assert.equal(january.next, undefined)
   assert.equal(january.previous, days[0])
@@ -34,7 +34,7 @@ test('partial weeks and navigation stay within trip dates across New Year', () =
 test('six-week months and leap days keep every date exactly once', () => {
   for (const [first, last, count] of [['2026-03-01', '2026-03-31', 6], ['2024-02-01', '2024-02-29', 5]]) {
     const days = dateRange(first, last)
-    const { weeks } = tripMonth(days, last)
+    const { weeks } = tripMonth(days[0], days.at(-1), last)
     assert.equal(weeks.length, count)
     assert.deepEqual(weeks.flat().filter(Boolean), days)
   }
@@ -42,10 +42,31 @@ test('six-week months and leap days keep every date exactly once', () => {
 
 test('stays clip to visible nights and exclude checkout', () => {
   const days = dateRange('2026-03-01', '2026-03-05')
-  const { weeks } = tripMonth(days, days[0])
+  const { weeks } = tripMonth(days[0], days.at(-1), days[0])
   const stay = ['2026-02-28T16:00', '2026-03-04T10:00']
   assert.deepEqual(staySpan(weeks[0], ...stay), { column: 7, length: 1 })
   assert.deepEqual(staySpan(weeks[1], ...stay), { column: 1, length: 2 })
   assert.equal(staySpan(weeks[0], '', stay[1]), null)
   assert.equal(staySpan(weeks[1], days[0], days[1]), null)
+})
+
+test('multi-year trips reach dates beyond day 400 without rendering the entire trip', () => {
+  const month = tripMonth('2024-01-01', '2029-06-01', '2028-02-29')
+  assert.equal(month.dates.length, 29)
+  assert.equal(month.previous, '2028-01-31')
+  assert.equal(month.next, '2028-03-01')
+})
+
+test('a one-day Sunday trip only has one selectable day', () => {
+  const day = '2026-03-01'
+  const month = tripMonth(day, day, day)
+  assert.deepEqual(month.weeks, [['', '', '', '', '', '', day]])
+  assert.equal(month.previous, undefined)
+  assert.equal(month.next, undefined)
+})
+
+test('civil dates survive timezone changes and the last possible four-digit year', () => {
+  const { dates } = tripMonth('2011-12-29', '2011-12-31', '2011-12-30')
+  assert.deepEqual(dates, ['2011-12-29', '2011-12-30', '2011-12-31'])
+  assert.deepEqual(tripMonth('9999-12-31', '9999-12-31', '9999-12-31').dates, ['9999-12-31'])
 })

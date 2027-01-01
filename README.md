@@ -16,7 +16,7 @@
 
 Every trip I plan ends up spread over five apps: the list of places in one, the bookings in a mail folder, the budget in Pocket Money, the route my phone recorded in Dawarich, the photos in Immich. This puts the plan next to the record, on one page per trip, on your own server. Built around four things:
 
-- **An itinerary you drag.** Trips of up to two weeks open in List. Longer trips open in Month, where you can select a day to see its weather, places, check-ins and transport legs. Switch views at any time. This browser remembers your choice for each trip. Ideas sit in a side list until you drop them on a day; tick them off as you go. The day's recorded journeys and stops from Dawarich appear inline, so the plan and what happened sit next to each other.
+- **An itinerary you drag.** Trips of up to two weeks open in List. Longer trips open in Month, where you can select a day to see its weather, places, check-ins and transport legs. Switch views at any time. Your browser remembers your choice for each trip and account. Tap a place to change its day, or drag an idea onto a date. Tick places off as you go. The day's recorded journeys and stops from Dawarich appear inline, so the plan and what happened sit next to each other.
 - **Money that is real.** Stays and transport add their price as a planned cost. Tag your expenses in Pocket Money with the trip's tag and they show up as spent — in their own currency, converted at the day's rate — with planned vs spent per category, per day, the burn rate and what is left. No key for the exchange rates (Frankfurter, open.er-api.com).
 - **The map that knows both.** Numbered itinerary order, stays, the route Dawarich recorded, the stops it detected and the geotagged Immich photos, each a toggleable layer. *Discover nearby* lists OpenStreetMap points of interest around any spot; place search is Nominatim; descriptions come from Wikipedia. Nothing needs an API key.
 - **Everything else a trip needs.** Checklists from templates (beach, city, hiking, winter, camping, car, kids, to-do before leaving), a journal with a mood per entry from everyone on the trip, documents (tickets, bookings, insurance), companions with roles, a calendar you can subscribe to, GPX and JSON exports, import from AdventureLog, duplicate last year's trip with shifted dates.
@@ -57,7 +57,7 @@ With an OpenAI key (or any compatible endpoint) five more buttons appear: **sugg
 | Area | What you get |
 |---|---|
 | **Trips** | Dates, destination (geocoded), home currency, budget, colour and a cover photo for the banner (trip Settings → Upload cover), status, notes. Owner / editor / viewer per companion. Archive, duplicate with shifted dates, delete. |
-| **Itinerary** | Day rows with Open-Meteo weather (forecast 16 days ahead, archive for past days), drag and drop between days, start times and durations, visited ticks, check-in / check-out and transport legs inline, Dawarich journeys and stops per day. |
+| **Itinerary** | List and Month views with Open-Meteo weather (forecast 16 days ahead, archive for past days), drag and drop between days, start times and durations, visited ticks, check-in / check-out and transport legs inline, Dawarich journeys and stops per day. |
 | **Places** | Category, address, coordinates (search, paste a Google/Apple Maps link, click the map), link, phone, price, rating, booking reference, tags, notes. A photo gallery per place: new places get up to four pictures from the Wikipedia article or photos taken at the spot on Wikimedia Commons (credit and licence kept), plus your own uploads; pick the cover. Status idea → planned → booked → visited / skipped. Nominatim search, Overpass *Discover nearby*, Wikipedia descriptions. |
 | **Stays & transport** | Hotels, apartments, camping…; flights, trains, buses, cars, ferries… with carrier, number, seat, booking reference, from/to with coordinates, distance. Prices become planned costs automatically. |
 | **Budget** | Planned vs spent in the trip currency, per category, per day, burn rate, remaining. Pocket Money sync by tag (every 30 min for running and upcoming trips, on every save, on demand). Any currency, converted at the day's rate; the rate is cached. |
@@ -185,7 +185,7 @@ The database is a single file; uploaded documents and images are plain files nex
 - **UI:** Settings → Backup & data → *Download database* (a consistent `VACUUM INTO` copy).
 - **CLI:** `docker exec pocket-travel pocket-travel backup` writes to `/data/backups/`.
 - **API:** `GET /api/v1/backup`.
-- **Per trip:** JSON backup under the trip's Settings tab, re-importable.
+- **Per trip:** JSON backup under the trip's Settings tab, re-importable. List and Month use the same dates, places, stays and transport. The view preference stays in your browser, so an imported trip starts with the default view for its length.
 
 Restic / Borg / Backrest users: back up `DATA_DIR`, but snapshot the live `pocket-travel.db` through one of the methods above rather than copying the WAL files raw. See [docs/backup.md](docs/backup.md).
 

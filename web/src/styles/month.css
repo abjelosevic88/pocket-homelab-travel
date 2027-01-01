@@ -1,6 +1,6 @@
 .month-card { container-type:inline-size; min-width:0; }
 .month-tools { padding:14px; gap:4px; }
-.month-tools h2 { font-size:18px; min-width: 148px; text-align:center; }
+.month-tools h2 { font-size:18px; min-width: min(148px, 48%); overflow-wrap:anywhere; text-align:center; }
 .month-tools input { width:auto; max-width:100%; font-size:13px; }
 .month-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border-top:1px solid var(--border); }
 .month-weekdays { text-align:center; color:var(--muted); font-size:12px; font-weight:600; background:var(--surface-2); padding:7px 0; }
@@ -36,6 +36,15 @@
   .month-entry { display:inline-flex; padding:2px; }
   .month-entry span:last-child { display:none; }
   .month-stay { font-size:11px; overflow:hidden; }
-  .month-tools { justify-content:center; padding:8px; }
+  .month-tools { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; padding:8px; }
+  .month-tools h2 { font-size:16px; }
+  .month-tools input { grid-column:1 / -1; justify-self:center; }
   .month-tools .spacer { display:none; }
+}
+.month-night { display:flex; align-items:center; gap:8px; text-align:left; overflow-wrap:anywhere; }
+.month-night svg { flex-shrink:0; }
+@media (pointer:coarse) {
+  .month-tools .btn, .month-number { min-height:44px; }
+  .month-tools .btn { min-width:44px; }
+  .month-tools input { font-size:16px; }
 }

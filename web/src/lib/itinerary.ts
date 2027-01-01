@@ -5,20 +5,35 @@ export function itineraryView(saved: string | null, dayCount: number): Itinerary
   return dayCount > 14 ? 'month' : 'list'
 }
 
-export function selectedDay(days: string[], choice: string, today: string) {
-  if (days.includes(choice)) return choice
-  return days.includes(today) ? today : days[0]
+export function selectedDay(start: string, end: string, choice: string, today: string) {
+  if (choice >= start && choice <= end) return choice
+  return today >= start && today <= end ? today : start
 }
 
-// Only render weeks that intersect the trip. Empty cells keep Monday in column one.
-export function tripMonth(days: string[], selected: string) {
-  const dates = days.filter(day => day.startsWith(selected.slice(0, 7)))
-  const start = days.indexOf(dates[0])
-  const offset = (new Date(dates[0] + 'T12:00').getDay() + 6) % 7
+// Bound the work to one month even on multi-year trips.
+export function tripMonth(start: string, end: string, selected: string) {
+  const month = selected.slice(0, 7)
+  // Use UTC for civil dates so device clock changes cannot skip a calendar day.
+  const first = start.startsWith(month) ? start : month + '-01'
+  const cursor = new Date(first + 'T00:00:00Z')
+  const offset = (cursor.getUTCDay() + 6) % 7
+  const dates: string[] = []
+  while (cursor.toISOString().startsWith(month)) {
+    const day = cursor.toISOString().slice(0, 10)
+    if (day > end) break
+    dates.push(day)
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  }
   const weeks = Array.from({ length: Math.ceil((offset + dates.length) / 7) }, (_, week) =>
     Array.from({ length: 7 }, (_, col) => dates[week * 7 + col - offset] ?? '')
   )
-  return { weeks, previous: days[start - 1], next: days[start + dates.length] }
+  const before = new Date(first + 'T00:00:00Z')
+  before.setUTCDate(before.getUTCDate() - 1)
+  return {
+    dates, weeks,
+    previous: first > start ? before.toISOString().slice(0, 10) : undefined,
+    next: dates.at(-1)! < end ? cursor.toISOString().slice(0, 10) : undefined,
+  }
 }
 
 export function staySpan(week: string[], checkIn: string, checkOut: string) {
