@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, uploadForm, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
@@ -29,7 +29,6 @@ export function TripSettings() {
     try { await api.put(`${base}/members`, { members: list.filter(m => m.role !== 'owner').map(m => ({ user_id: m.user_id, role: m.role })) }); await reload() } catch (e) { toast((e as Error).message, 'err') }
   }
   const remove = async () => { try { await api.del(base); toast('Trip deleted'); navigate('/trips') } catch (e) { toast((e as Error).message, 'err') } }
-  const uploadCover = async (file: File) => { try { await uploadForm(`${base}/cover`, file); await reload(); toast('Cover updated') } catch (e) { toast((e as Error).message, 'err') } }
   const archive = async () => { try { await api.put(base, { archived: !trip.archived }); await reload() } catch (e) { toast((e as Error).message, 'err') } }
   const others = users.filter(u => u.id !== trip.owner_id)
   const calUrl = `${location.origin}/cal/${trip.id}.ics?token=`
@@ -45,7 +44,6 @@ export function TripSettings() {
           <dt>Timezone</dt><dd>{trip.timezone || <span className="muted">server default</span>}</dd>
           {trip.external_id && <><dt>Imported from</dt><dd className="mono small">{trip.external_id}</dd></>}
         </dl>
-        {canEdit && <div className="row mt"><label className="btn sm"><Icon name="image" size={14} />Upload cover photo…<input type="file" accept="image/*" hidden onChange={e => e.target.files?.[0] && uploadCover(e.target.files[0])} /></label>{trip.has_cover && <button type="button" className="btn ghost sm" onClick={async () => { await api.del(`${base}/cover`); reload() }}>Remove cover</button>}</div>}
       </Card>
       <Card title="Who can see this trip">
         <p className="muted small">The owner can do everything. Editors plan, tick and write; viewers only look. Companions need an account (Settings → People).</p>
@@ -104,11 +102,13 @@ function DuplicateModal({ trip, onClose, onDone }: { trip: Trip; onClose: () => 
 }
 
 /** Create or edit a trip. */
-export function TripModal({ trip, onClose, onSaved }: { trip?: Trip; onClose: () => void; onSaved: (t: Trip) => void }) {
+export function TripModal({ trip, hasCustomCover, onClose, onSaved }: { trip?: Trip; hasCustomCover?: boolean; onClose: () => void; onSaved: (t: Trip) => void }) {
   const { settings } = useApp()
   const { toast } = useToast()
   const [f, setF] = useState<Partial<Trip>>(trip ? { ...trip } : { name: '', destination: '', description: '', start_date: '', end_date: '', status: 'planning', currency: settings?.home_currency || 'EUR', budget: 0, color: TRIP_COLORS[0], link: '', notes: '', firefly_tag: '', dawarich: true, immich: true, lat: null, lng: null, timezone: '' })
   const [busy, setBusy] = useState(false)
+  const coverInput = useRef<HTMLInputElement>(null)
+  const [cover, setCover] = useState<File | 'remove' | null>(null)
   const [tab, setTab] = useState<'main' | 'more'>('main')
   const { data: tags } = useAsync(() => settings?.firefly_configured ? api.get<{ id: string; name: string }[]>(`${V1}/money/tags`).catch(() => []) : Promise.resolve([] as { id: string; name: string }[]), [settings?.firefly_configured])
   const set = <K extends keyof Trip>(k: K, v: Trip[K]) => setF(x => ({ ...x, [k]: v }))
@@ -117,6 +117,17 @@ export function TripModal({ trip, onClose, onSaved }: { trip?: Trip; onClose: ()
     try {
       const body = { ...f, budget: f.budget || 0 }
       const t = trip ? await api.put<Trip>(`${V1}/trips/${trip.id}`, body) : await api.post<Trip>(`${V1}/trips`, body)
+      if (trip && cover) {
+        const url = `${V1}/trips/${trip.id}/cover`
+        try {
+          if (cover === 'remove') await api.del(url)
+          else await uploadForm(url, cover)
+        } catch (err) {
+          toast(`Trip saved, but the cover could not be updated. ${(err as Error).message}`, 'err')
+          onSaved(t)
+          return
+        }
+      }
       toast(trip ? 'Trip saved' : 'Trip created'); onSaved(t)
     } catch (e) { toast((e as Error).message, 'err') } finally { setBusy(false) }
   }
@@ -136,6 +147,23 @@ export function TripModal({ trip, onClose, onSaved }: { trip?: Trip; onClose: ()
           </div>
           <Field group label="Status"><Segmented value={f.status || 'planning'} onChange={v => set('status', v as TripStatus)} options={Object.entries(STATUS_LABEL).map(([v, l]) => ({ value: v, label: l }))} size="sm" /></Field>
           <Field group label="Colour"><div className="row">{TRIP_COLORS.map(c => <span key={c} className={`color-dot ${f.color === c ? 'active' : ''}`} style={{ background: c }} onClick={() => set('color', c)} />)}</div></Field>
+          {trip && trip.role !== 'viewer' && <Field group label="Cover photo">
+            <div className="row wrap">
+              <input ref={coverInput} type="file" accept="image/*" hidden onChange={e => {
+                const file = e.target.files?.[0]
+                if (file) setCover(file)
+                e.target.value = ''
+              }} />
+              <button type="button" className="btn sm" disabled={busy} onClick={() => coverInput.current?.click()}>
+                <Icon name="image" size={14} />Upload cover photo…
+              </button>
+              {hasCustomCover && !cover && <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setCover('remove')}>Remove cover</button>}
+              {cover && <>
+                <span className="muted small" style={{ overflowWrap: 'anywhere' }}>{cover === 'remove' ? 'Cover will be removed on save' : cover.name}</span>
+                <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setCover(null)}>Undo</button>
+              </>}
+            </div>
+          </Field>}
           <Field label="Description"><textarea value={f.description || ''} onChange={e => set('description', e.target.value)} rows={2} placeholder="What this trip is about." /></Field>
         </>}
         {tab === 'more' && <>
