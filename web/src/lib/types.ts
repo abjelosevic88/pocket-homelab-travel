@@ -51,6 +51,7 @@ export interface Budget {
   top: Expense[]; firefly_count: number; days: number; days_elapsed: number; sources: Record<string, number>
 }
 export interface Overview {
+  overnights: Record<string, string>
   world_clocks: import('./clocks').ClockSettings
   trip: Trip; places: Place[]; lodging: Lodging[]; transport: Transport[]; expenses: Expense[]; checklists: Checklist[]
   notes: TripNote[]; journal: JournalEntry[]; documents: Doc[]; budget: Budget

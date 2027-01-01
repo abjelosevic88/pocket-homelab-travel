@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dateRange } from './src/lib/format.ts'
-import { itineraryView, selectedDay, staySpan, tripMonth } from './src/lib/itinerary.ts'
+import { overnightBands, itineraryView, selectedDay, staySpan, tripMonth } from './src/lib/itinerary.ts'
 
 test('List through two weeks, Month after that, explicit choices always win', () => {
   assert.equal(itineraryView(null, 1), 'list')
@@ -69,4 +69,18 @@ test('civil dates survive timezone changes and the last possible four-digit year
   const { dates } = tripMonth('2011-12-29', '2011-12-31', '2011-12-30')
   assert.deepEqual(dates, ['2011-12-29', '2011-12-30', '2011-12-31'])
   assert.deepEqual(tripMonth('9999-12-31', '9999-12-31', '9999-12-31').dates, ['9999-12-31'])
+})
+
+test('overnights group only adjacent matching nights within each week', () => {
+  const { weeks, dates } = tripMonth('2027-01-02', '2027-01-07', '2027-01-02')
+  const locations = Object.fromEntries(dates.map(day => [day, 'Camp']))
+  delete locations[dates[3]]
+  locations[dates[5]] = 'Hut'
+  assert.deepEqual(overnightBands(weeks[0], locations), [{ location: 'Camp', column: 6, length: 2 }])
+  assert.deepEqual(overnightBands(weeks[1], locations), [
+    { location: 'Camp', column: 1, length: 1 },
+    { location: 'Camp', column: 3, length: 1 },
+    { location: 'Hut', column: 4, length: 1 },
+  ])
+  assert.deepEqual(overnightBands(weeks[0], {}), [])
 })

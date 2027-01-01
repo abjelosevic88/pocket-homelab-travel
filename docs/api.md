@@ -15,6 +15,12 @@ All endpoints live under `/api/v1`. Authenticate with the session cookie (the UI
 | POST | `/trips/{id}/duplicate` | `{name, start_date}` |
 | POST | `/trips/{id}/refresh` | Drop caches, re-sync the costs from Pocket Money |
 
+## Overnight locations
+
+The overview includes an `overnights` map of local dates to sleeping locations. Owners and editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` for a date within the trip (up to 160 characters). An empty string clears that night. The response is the updated map. Lodging reservations remain unchanged.
+
+JSON backups include these locations. Duplicating a trip shifts them with the start date.
+
 ## World clocks
 
 `GET /trips/{id}/overview` includes the caller's `world_clocks`. Anyone with access to the trip, including a viewer, can replace their own preferences with `PUT /trips/{id}/world-clocks`.
