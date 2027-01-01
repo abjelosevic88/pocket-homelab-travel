@@ -35,9 +35,14 @@ func (s *Store) CreateNote(ctx context.Context, trip int64, n *TripNote) error {
  SELECT ?,?,?,COALESCE(MIN(sort_order),0)-1 FROM trip_notes WHERE trip_id=? RETURNING id`, trip, n.Title, n.Body, trip).Scan(&n.ID)
 }
 
-// CreateTripWithNotes preserves the source order and rolls back the trip if a note fails.
-func (s *Store) CreateTripWithNotes(ctx context.Context, trip *Trip, notes []TripNote) error {
+// CreateTripWithDetails copies notes and overnight locations in the trip transaction.
+func (s *Store) CreateTripWithDetails(ctx context.Context, trip *Trip, notes []TripNote, nights map[string]string) error {
 	return s.CreateTrip(ctx, trip, func(tx *sql.Tx) error {
+		for day, location := range nights {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO overnights(trip_id,night,location) VALUES(?,?,?)", trip.ID, day, location); err != nil {
+				return err
+			}
+		}
 		for i, n := range notes {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO trip_notes(trip_id,title,body,sort_order)
     VALUES (?,?,?,?)`, trip.ID, n.Title, n.Body, i+1); err != nil {

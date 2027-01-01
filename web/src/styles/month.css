@@ -48,3 +48,6 @@
   .month-tools .btn { min-width:44px; }
   .month-tools input { font-size:16px; }
 }
+.month-stay.overnight { background:var(--accent-soft); color:var(--accent-ink); }
+.night-location { display:flex; gap:4px; align-items:baseline; font-size:13px; color:var(--accent-ink); overflow-wrap:anywhere; }
+.night-location svg { flex-shrink:0; }

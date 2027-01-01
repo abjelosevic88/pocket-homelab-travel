@@ -1,4 +1,4 @@
-import { staySpan, type tripMonth } from '../../lib/itinerary'
+import { overnightBands, staySpan, type tripMonth } from '../../lib/itinerary'
 import { Icon } from '../../components/icons'
 import { fmtClock, fmtDate, todayISO } from '../../lib/format'
 import { useTrip } from './ctx'
@@ -43,7 +43,8 @@ export function MonthGrid({ month, showGrid, selected, select, openDay, rowsFor,
         const span = staySpan(week, l.check_in, l.check_out)
         return span ? [{ ...span, lodging: l }] : []
       })
-      const itemRow = stays.length + 2
+      const bands = overnightBands(week, ov.overnights)
+      const itemRow = stays.length + (bands.length ? 3 : 2)
       return <div key={w} className="month-week">
         {week.map((d, i) => {
           const style = { gridColumn: i + 1, gridRow: '1 / span ' + itemRow }
@@ -62,7 +63,7 @@ export function MonthGrid({ month, showGrid, selected, select, openDay, rowsFor,
               select(d)
               drop(d)
             }}>
-            <button type="button" className="month-number" aria-label={[fmtDate(d), ...nights.filter(s => s.lodging.check_in.slice(0, 10) !== d).map(s => s.lodging.name), ...rows.map(r => r.title)].join(', ')}
+            <button type="button" className="month-number" aria-label={[fmtDate(d), ov.overnights[d] && 'Overnight at ' + ov.overnights[d], ...nights.filter(s => s.lodging.check_in.slice(0, 10) !== d).map(s => s.lodging.name), ...rows.map(r => r.title)].filter(Boolean).join(', ')}
               aria-pressed={selected === d} aria-current={d === today ? 'date' : undefined}>
               <span>{Number(d.slice(-2))}</span>
             </button>
@@ -79,6 +80,10 @@ export function MonthGrid({ month, showGrid, selected, select, openDay, rowsFor,
             </div>
           </div>
         })}
+        {bands.map(({ location, column, length }) => <div key={'night-' + column} className="month-stay overnight"
+          style={{ gridColumn: column + ' / span ' + length, gridRow: stays.length + 2 }}>
+          <Icon name="moon" size={13} /><span>{location}</span>
+        </div>)}
         {stays.map(({ lodging, column, length }, i) => <div key={lodging.id} className="month-stay" title={lodging.name}
           style={{ gridColumn: column + ' / span ' + length, gridRow: i + 2 }}>
           <Icon name="bed" size={13} /><span>{lodging.name}</span>

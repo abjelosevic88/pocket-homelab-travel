@@ -4,7 +4,7 @@ import { useApp } from '../../lib/app-context'
 import type { Place } from '../../lib/types'
 import { LODGING_ICONS, PLACE_ICONS, TRANSPORT_ICONS, WX_ICON } from '../../lib/types'
 import { dateRange, daysBetween, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
-import { Card, Empty, Segmented, useToast } from '../../components/ui'
+import { Card, Empty, Field, Modal, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { useTrip } from './ctx'
 import { lodgingSub, placeSub, transportSub } from './Overview'
@@ -41,6 +41,7 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
   const [dragId, setDragId] = useState<number | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const [showRecorded, setShowRecorded] = useState(true)
+  const [night, setNight] = useState('')
   const [plan, setPlan] = useState(false)
   const today = todayISO()
   const unit = settings?.distance_unit || 'km'
@@ -88,6 +89,7 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
   const hasRecorded = timeline.length > 0
   return (
     <div className="itin-grid">
+      {night && canEdit && <OvernightModal day={night} onClose={() => setNight('')} />}
       {plan && <PlanModal onClose={() => setPlan(false)} />}
       <Card flush>
         <div className="pad" style={{ paddingBottom: 0 }}>
@@ -105,6 +107,7 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
           {days.map(d => {
             const rows = rowsFor(d)
             const stays = view === 'month' ? ov.lodging.filter(l => l.check_in && l.check_in.slice(0, 10) < d && d < l.check_out.slice(0, 10)) : []
+            const location = ov.overnights[d]
             const wx = weather.find(w => w.date === d)
             const km = route?.days_km?.[d]
             return (
@@ -112,12 +115,16 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
                 <div className="day-head">
                   <h3>Day {daysBetween(start, d) + 1}{d === today && ' · today'}</h3>
                   <div className="muted">{weekday(d, true)}, {fmtDate(d, false)}</div>
+                  {location && <div className="night-location"><Icon name="moon" size={14} />{location}</div>}
+                  {canEdit && <button type="button" className="btn ghost sm" onClick={() => setNight(d)}>
+                    {!location && <Icon name="moon" size={14} />}{location ? 'Edit overnight' : 'Set overnight'}
+                  </button>}
                   {view === 'month' && canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, { day_date: d })}><Icon name="plus" size={14} />Add place</button>}
                   {(wx || km) && <div className="wx">{wx && <span><span className="big">{WX_ICON(wx.code)}</span> {Math.round(wx.tmax)}° <span className="muted">/ {Math.round(wx.tmin)}°</span></span>}{km != null && km > 0 && <span className="muted" title="Recorded by Dawarich"><Icon name="route" size={13} />{fmtKm(km, unit)}</span>}</div>}
                 </div>
                 <div className={`day-items ${over === d ? 'over' : ''}`} onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }} onDragLeave={() => setOver(o => o === d ? null : o)} onDrop={e => { e.preventDefault(); drop(d) }}>
                   {stays.map(l => <button type="button" key={l.id} className="item month-night" onClick={() => edit('lodging', l)}>
-                    <Icon name="bed" size={16} />Staying at {l.name}
+                    <Icon name="bed" size={16} />{location ? 'Reserved' : 'Staying at'} {l.name}
                   </button>)}
                   {rows.length === 0 && <div className="item ghost" onClick={() => canEdit && edit('place', null, { day_date: d })}>Free day{canEdit && ' — click to add something or drop a place here'}</div>}
                   {rows.map(r => (
@@ -148,4 +155,38 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
       </div>
     </div>
   )
+}
+
+function OvernightModal({ day, onClose }: { day: string; onClose: () => void }) {
+  const { ov, trip, patch } = useTrip()
+  const { toast } = useToast()
+  const current = ov.overnights[day] || ''
+  const [draft, setDraft] = useState(current)
+  const [saving, setSaving] = useState(false)
+  const stays = ov.lodging.filter(l => l.check_in && l.check_in.slice(0, 10) <= day && day < l.check_out.slice(0, 10))
+  async function save(location: string) {
+    setSaving(true)
+    try {
+      const overnights = await api.put<Record<string, string>>(`${V1}/trips/${trip.id}/overnights/${day}`, { location })
+      patch({ overnights })
+      onClose()
+    } catch (err) {
+      toast((err as Error).message, 'err')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return <Modal title={'Overnight · ' + fmtDate(day)} onClose={onClose}>
+    <form className="grid" style={{ gap: 14 }} onSubmit={e => { e.preventDefault(); save(draft.trim()) }}>
+      {stays.map(l => <div key={l.id} className="row small"><Icon name="bed" size={16} />Reserved · {l.name}</div>)}
+      <Field label="Sleeping location" help="Changing this night leaves your lodging reservations untouched.">
+        <input autoFocus placeholder="Town, hut or campsite" maxLength={160} value={draft} onChange={e => setDraft(e.target.value)} />
+      </Field>
+      <div className="form-actions">
+        {current && <button type="button" className="btn ghost" disabled={saving} onClick={() => save('')}>Clear</button>}
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={saving || !draft.trim()}>Save</button>
+      </div>
+    </form>
+  </Modal>
 }

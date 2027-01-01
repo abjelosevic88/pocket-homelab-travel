@@ -1240,6 +1240,7 @@ func (s *Server) handleExportGPX(w http.ResponseWriter, r *http.Request) {
 
 // TripExport is the portable JSON form of a trip.
 type TripExport struct {
+	Overnights map[string]string    `json:"overnights"`
 	Format     string               `json:"format"`
 	Version    string               `json:"version"`
 	ExportedAt string               `json:"exported_at"`
@@ -1258,6 +1259,9 @@ func (s *Server) tripExport(ctx context.Context, t *store.Trip, exportedAt strin
 	ex := TripExport{Format: "pocket-travel-trip", Version: Version, ExportedAt: exportedAt, Trip: t}
 	var err error
 	if ex.Places, err = s.store.ListPlaces(ctx, t.ID); err != nil {
+		return TripExport{}, err
+	}
+	if ex.Overnights, err = s.store.Overnights(ctx, t.ID); err != nil {
 		return TripExport{}, err
 	}
 	if ex.Lodging, err = s.store.ListLodging(ctx, t.ID); err != nil {
@@ -1327,7 +1331,12 @@ func (s *Server) importTrip(ctx context.Context, u *store.User, ex TripExport, k
 	if !store.ValidStatus(t.Status) {
 		t.Status = store.StatusPlanning
 	}
-	if err := s.store.CreateTripWithNotes(ctx, &t, ex.Notes); err != nil {
+	for day, location := range ex.Overnights {
+		if day == "" || !validDate(day) || strings.TrimSpace(location) == "" || len([]rune(location)) > 160 {
+			return nil, errors.New("invalid overnight location")
+		}
+	}
+	if err := s.store.CreateTripWithDetails(ctx, &t, ex.Notes, ex.Overnights); err != nil {
 		return nil, err
 	}
 	for _, p := range ex.Places {
