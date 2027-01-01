@@ -101,7 +101,7 @@ function TripItinerary({ storageKey }: { storageKey: string }) {
           </div>
         </div>
         {(view === 'month' || paged) && <MonthGrid showGrid={view === 'month'} openDay={openDay} {...{ month, selected, select, rowsFor, dragId, setDragId, over, setOver, drop }} />}
-        <div className="pad" style={{ paddingTop: 0 }}>
+        <div className="pad" style={{ paddingTop: view === 'month' ? 16 : 0 }}>
           {days.map(d => {
             const rows = rowsFor(d)
             const stays = view === 'month' ? ov.lodging.filter(l => l.check_in && l.check_in.slice(0, 10) < d && d < l.check_out.slice(0, 10)) : []
