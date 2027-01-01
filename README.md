@@ -45,6 +45,11 @@ With an OpenAI key (or any compatible endpoint) five more buttons appear: **sugg
 </table>
 
 <p align="center">
+  <img src="docs/screenshots/itinerary-month.png" width="900" alt="April calendar for a 25-day rail trip through Portugal, with stays in green, trains in tan and the first day’s schedule below"><br>
+  <sub><b>Month view.</b> Follow the journey from Porto to Lagos, see where you’ll stay each night and select a date for the full day’s plan.</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/mobile.png" width="260" alt="The itinerary on a phone">&nbsp;&nbsp;
   <img src="docs/screenshots/overview-dark.png" width="520" alt="The overview in dark mode"><br>
   <sub>Installable PWA: on a phone the sidebar becomes a drawer and a + button adds a place, a cost or a journal entry; dark mode follows the system.</sub>
